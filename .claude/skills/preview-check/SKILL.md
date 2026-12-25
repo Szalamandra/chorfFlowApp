@@ -20,5 +20,6 @@ description: Check a ChordFlow screen in the browser preview by clicking, typing
 
 - After changing `metro.config.js`, `app.json` or the packages, restart the preview server.
 - The song database can be open in only one tab per browser. This tool uses its own browser profile, so it doesn't clash with the user's open tab.
-- Type into fields by their accessibility label: `fill:Lyrics=text`.
+- Type into fields by their accessibility label: `fill:Title=text`. `click:` finds an element by its text or its accessibility label.
+- Backups: `download:<folder>` before the export, and `upload:<file>` right after `click:Choose file`. Start with `empty` for a library without songs, like a newly installed app. `empty` deletes only this tool's own browser data.
 - The preview can't show the real PDF, sharing, or touch accuracy. Those need a phone.

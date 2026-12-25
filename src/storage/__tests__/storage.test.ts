@@ -62,7 +62,7 @@ describe('songs', () => {
   test('are not saved when invalid, and the old version stays', async () => {
     const { songs } = await setUp();
     await songs.save(lyricsSample);
-    expect(() => songs.save(retitled(lyricsSample, ''))).toThrow();
+    await expect(songs.save(retitled(lyricsSample, ''))).rejects.toThrow();
     expect(await songs.load(lyricsSample.id)).toEqual({ status: 'ok', song: lyricsSample });
   });
 
@@ -126,9 +126,11 @@ describe('table setup', () => {
 describe('settings', () => {
   test('start with English chord names and are remembered', async () => {
     const { prefs, songs } = await setUp();
-    expect(await prefs.loadApp()).toEqual({ chordNaming: 'english' });
-    await prefs.saveApp({ chordNaming: 'hungarian' });
-    expect(await prefs.loadApp()).toEqual({ chordNaming: 'hungarian' });
+    expect(await prefs.loadApp()).toEqual({ chordNaming: 'english', theme: 'dark', lastExportAt: null });
+    await prefs.updateApp({ chordNaming: 'hungarian' });
+    expect(await prefs.loadApp()).toEqual({ chordNaming: 'hungarian', theme: 'dark', lastExportAt: null });
+    await prefs.updateApp({ theme: 'light' });
+    expect(await prefs.loadApp()).toEqual({ chordNaming: 'hungarian', theme: 'light', lastExportAt: null });
 
     await songs.save(lyricsSample);
     expect(await prefs.loadSongView(lyricsSample.id)).toEqual({ transpose: 0, fontSize: 20 });

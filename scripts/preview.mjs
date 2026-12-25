@@ -8,13 +8,20 @@
 // reload               reload the page        shot:<file>          save a phone-sized screenshot
 // text                 print the page's text  expect:<text>        stop with an error if the text is missing
 //
+// upload:<file>        choose a file; put it right after the click that asks for one
+// download:<folder>    save the page's downloads in this folder
+// empty                forget all browser data first, like a new phone. Only useful as the first step.
+// theme:<dark|light>   pretend that the phone uses this theme
+//
+// In the text of fill:, \n starts a new line.
+//
 // Start the preview first with "npm run web". Browser data is kept between runs in a temporary
 // profile, so a second run shows whether something was really saved.
 import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const base = process.env.PREVIEW_URL ?? 'http://localhost:8081';
 const profile = join(tmpdir(), 'chordflow-preview');
@@ -36,6 +43,8 @@ async function until(what, attempt, timeout = 45_000) {
   throw new Error(`Timed out waiting for ${what}.`);
 }
 
+// The profile belongs to this tool alone, so emptying it never touches the user's own browser.
+if (process.argv.includes('empty')) rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
 mkdirSync(profile, { recursive: true });
 const portFile = join(profile, 'DevToolsActivePort');
 rmSync(portFile, { force: true });
@@ -76,10 +85,13 @@ try {
     });
   const evaluate = async (expression) =>
     (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
+  // Sheets are drawn outside #root, so the whole page is searched.
   const loaded = () => until('the page', () => evaluate(`document.querySelector('#root')?.innerText.trim().length > 0`));
 
   await send('Page.enable');
   await send('Runtime.enable');
+  // Without this, a click that asks for a file would open a real window.
+  await send('Page.setInterceptFileChooserDialog', { enabled: true });
   await send('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 1.5, mobile: false });
 
   const centre = (find) =>
@@ -109,13 +121,13 @@ try {
       await loaded();
     },
     click: async (text) =>
-      click(await centre(`[...document.querySelectorAll('#root *')].filter((e) => e.textContent.trim() === ${JSON.stringify(text)}).at(-1)`)),
+      click(await centre(`[...document.querySelectorAll('body *')].filter((e) => (e.textContent.trim() === ${JSON.stringify(text)} || e.getAttribute('aria-label') === ${JSON.stringify(text)}) && e.getClientRects().length > 0 && !e.closest('[aria-hidden=true], script, style')).at(-1)`)),
     fill: async (argument) => {
       const split = argument.indexOf('=');
       const field = `document.querySelector('[aria-label=' + ${JSON.stringify(JSON.stringify(argument.slice(0, split)))} + ']')`;
       await click(await centre(field));
       await evaluate(`${field}.select()`);
-      await send('Input.insertText', { text: argument.slice(split + 1) });
+      await send('Input.insertText', { text: argument.slice(split + 1).replaceAll('\\n', '\n') });
       await pause(300);
     },
     insert: async (argument) => {
@@ -128,15 +140,23 @@ try {
       for (const letter of text) await send('Input.insertText', { text: letter });
       await pause(300);
     },
+    empty: async () => {},
+    upload: async (file) => {
+      const field = await until('the file field', async () => (await send('Runtime.evaluate', { expression: `document.querySelector('input[type=file]')` })).result.objectId, 10_000);
+      await send('DOM.setFileInputFiles', { files: [resolve(file)], objectId: field });
+      await pause(300);
+    },
+    download: (folder) => send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: resolve(folder) }),
+    theme: (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] }),
     wait: (ms) => pause(Number(ms)),
     shot: async (file) => {
       const { data } = await send('Page.captureScreenshot', { format: 'png' });
       writeFileSync(file, Buffer.from(data, 'base64'));
       console.log(`saved ${file}`);
     },
-    text: async () => console.log(await evaluate(`document.querySelector('#root').innerText`)),
+    text: async () => console.log(await evaluate(`document.body.innerText`)),
     expect: async (text) => {
-      await until(`"${text}" on the page`, () => evaluate(`document.querySelector('#root').innerText.includes(${JSON.stringify(text)})`), 10_000);
+      await until(`"${text}" on the page`, () => evaluate(`document.body.innerText.includes(${JSON.stringify(text)})`), 10_000);
       console.log(`found "${text}"`);
     },
   };

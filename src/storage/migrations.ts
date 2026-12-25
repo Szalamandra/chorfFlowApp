@@ -1,7 +1,7 @@
 import type { Database } from './database';
 
 /** Each entry moves the database up one version. Never change an entry that has been released: add a new one. */
-const MIGRATIONS = [
+export const MIGRATIONS = [
   `
   CREATE TABLE songs (
     id TEXT PRIMARY KEY NOT NULL,
@@ -23,6 +23,14 @@ const MIGRATIONS = [
   CREATE TABLE app_prefs (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     prefs TEXT NOT NULL
+  );
+  `,
+  // Copies of the library, made just before a restore.
+  `
+  CREATE TABLE restore_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    backup TEXT NOT NULL
   );
   `,
 ];

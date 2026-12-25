@@ -2,13 +2,14 @@
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
 import * as Print from 'expo-print';
-import { Stack } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Pressable, ScrollView, Text } from 'react-native';
 
-import { loadShownSong } from '@/prototypes/shown-song';
 import { pageDimensions, songHtml, type PageSetup } from '@/prototypes/song-html';
+import { getStorage } from '@/storage/expo-database';
+import { themed } from '@/theme';
 
 const SETUPS: PageSetup[] = [
   { size: 'A4', landscape: false },
@@ -18,7 +19,7 @@ const SETUPS: PageSetup[] = [
 
 const setupName = (page: PageSetup) => `${page.size} ${page.landscape ? 'landscape' : 'portrait'}`;
 
-async function createPdf(page: PageSetup) {
+async function createPdf(id: string, page: PageSetup) {
   const started = Date.now();
   const font = await Asset.fromModule(
     require('@expo-google-fonts/literata/400Regular/Literata_400Regular.ttf'),
@@ -26,7 +27,12 @@ async function createPdf(page: PageSetup) {
   if (!font.localUri) throw new Error('The font file could not be read.');
 
   // Repeated so the song runs over several pages and page breaks fall in different places.
-  const { song, transpose, naming } = await loadShownSong();
+  const { songs, prefs } = await getStorage();
+  const stored = await songs.load(id);
+  if (stored.status !== 'ok') throw new Error('The song could not be read.');
+  const { song } = stored;
+  const { transpose } = await prefs.loadSongView(id);
+  const { chordNaming: naming } = await prefs.loadApp();
   const html = songHtml({
     song: { ...song, sections: Array.from({ length: 6 }, () => song.sections).flat() },
     transpose,
@@ -39,12 +45,14 @@ async function createPdf(page: PageSetup) {
 }
 
 export default function PdfPrototype() {
+  const styles = useStyles();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const [message, setMessage] = useState('Choose a page setup.');
 
   const run = async (page: PageSetup) => {
     setMessage(`Creating ${setupName(page)}…`);
     try {
-      const result = await createPdf(page);
+      const result = await createPdf(id, page);
       setMessage(`${setupName(page)}: ${result.numberOfPages} pages in ${result.milliseconds} ms\n${result.uri}`);
       await Sharing.shareAsync(result.uri, { mimeType: 'application/pdf' });
     } catch (error) {
@@ -67,9 +75,9 @@ export default function PdfPrototype() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((c) => ({
   screen: { padding: 16, gap: 12 },
-  button: { minHeight: 52, borderRadius: 12, backgroundColor: '#24221F', alignItems: 'center', justifyContent: 'center' },
-  buttonText: { color: '#F3EEE3', fontSize: 16, fontWeight: '600' },
-  message: { color: '#B8B0A1', fontSize: 14 },
-});
+  button: { minHeight: 52, borderRadius: 12, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { color: c.text, fontSize: 16, fontWeight: '600' },
+  message: { color: c.muted, fontSize: 14 },
+}));

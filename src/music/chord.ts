@@ -45,3 +45,13 @@ export function formatChord(chord: Chord, naming: ChordNaming = 'english'): stri
 export function formatKey(key: string, naming: ChordNaming = 'english'): string {
   return key.endsWith('m') ? `${writeNote(key.slice(0, -1), naming)}m` : writeNote(key, naming);
 }
+
+const KEY = /^([A-Ha-h])([#♯b♭]?)\s*(m|min|minor|moll|maj|major|dur|dúr)?$/u;
+
+/** Reads a typed key such as "Am", "bb" or "H minor". Returns the stored form, or null if it isn't a key. */
+export function parseKey(input: string, naming: ChordNaming = 'english'): string | null {
+  const [, letter, sign = '', mode = ''] = KEY.exec(input.trim().normalize('NFC')) ?? [];
+  if (!letter) return null;
+  const root = readNote(letter.toUpperCase(), sign, naming);
+  return root && root + (/^(m|min|minor|moll)$/.test(mode) ? 'm' : '');
+}

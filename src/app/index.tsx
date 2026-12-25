@@ -1,183 +1,182 @@
-// Phase 1 only: a page for trying the song model in the browser preview. The library replaces it in Phase 2.
-import { Link, Stack } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { randomUUID } from 'expo-crypto';
+import { Link, Stack, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SongLine } from '@/components/song-line';
-import { formatChord, formatKey, type ChordNaming } from '@/music/chord';
-import { cursorAfterEdit, editLineText } from '@/music/edit-line';
-import { createTransposer, formatTones } from '@/music/transpose';
-import { loadShownSong } from '@/prototypes/shown-song';
-import { lyricsSample } from '@/song/samples';
-import type { LyricLine, SongDoc } from '@/song/schema';
+import { backupReminder } from '@/backup/reminder';
+import { Button } from '@/components/button';
+import { Note } from '@/components/note';
+import { Sheet } from '@/components/sheet';
+import { formatKey } from '@/music/chord';
+import { useSettings } from '@/settings/settings-context';
+import { duplicateSong } from '@/song/details';
+import { searchSongs } from '@/song/search';
 import { getStorage } from '@/storage/expo-database';
+import type { SongSummary } from '@/storage/song-repository';
+import { themed, TITLE_FONT, useColors } from '@/theme';
 
-const SIZES = [16, 20, 26, 34, 44];
+type Library = { songs: SongSummary[]; reminder: string | null };
+type Open = { song: SongSummary; step: 'menu' | 'delete' } | null;
+
+async function loadLibrary(): Promise<Library> {
+  const { songs, backups } = await getStorage();
+  return { songs: await songs.list(), reminder: backupReminder(await backups.exportState(), new Date()) };
+}
+
+async function duplicate(id: string): Promise<void> {
+  const { songs, prefs } = await getStorage();
+  const stored = await songs.load(id);
+  if (stored.status !== 'ok') throw new Error("This song can't be read, so it can't be duplicated.");
+  await songs.add(duplicateSong(stored.song, randomUUID()), await prefs.loadSongView(id));
+}
+
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const day = (date: string) => new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
-export default function TestPage() {
-  const [song, setSong] = useState<SongDoc | null>(null);
-  const [transpose, setTranspose] = useState(0);
-  const [fontSize, setFontSize] = useState(20);
-  const [naming, setNaming] = useState<ChordNaming>('english');
-  const [lineId, setLineId] = useState<string | null>(null);
-  const [status, setStatus] = useState('Opening the database…');
-  const selectionEnd = useRef<number | null>(null);
+export default function LibraryScreen() {
+  const styles = useStyles();
+  const colors = useColors();
+  const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
+  const { chordNaming } = useSettings().settings;
+  const [library, setLibrary] = useState<Library | null>(null);
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState<Open>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadShownSong()
-      .then((loaded) => {
-        setNaming(loaded.naming);
-        setTranspose(loaded.transpose);
-        setFontSize(loaded.fontSize);
-        setSong(loaded.song);
-        setStatus('Loaded from the database');
-      })
-      .catch((error: unknown) => setStatus(`Problem: ${message(error)}`));
+  const refresh = useCallback(() => {
+    loadLibrary().then(setLibrary).catch((error: unknown) => setProblem(message(error)));
   }, []);
+  useFocusEffect(refresh);
 
-  const store = (work: (storage: Awaited<ReturnType<typeof getStorage>>) => Promise<unknown>) => {
-    getStorage()
-      .then(work)
-      .then((revision) => setStatus(typeof revision === 'number' ? `Song saved, revision ${revision}` : 'Setting saved'))
-      .catch((error: unknown) => setStatus(`Not saved: ${message(error)}`));
-  };
-  const changeView = (next: { transpose: number; fontSize: number }) => {
-    setTranspose(next.transpose);
-    setFontSize(next.fontSize);
-    store(({ prefs }) => prefs.saveSongView(lyricsSample.id, next));
-  };
-  const moveKey = (semitones: number) => {
-    const next = transpose + semitones;
-    if (Math.abs(next) <= 11) changeView({ transpose: next, fontSize });
-  };
-  const changeNaming = (next: ChordNaming) => {
-    setNaming(next);
-    store(({ prefs }) => prefs.saveApp({ chordNaming: next }));
-  };
-  const changeSong = (next: SongDoc) => {
-    setSong(next);
-    store(({ songs }) => songs.save(next));
+  const run = (work: Promise<void>) => {
+    setOpen(null);
+    setProblem(null);
+    work.catch((error: unknown) => setProblem(message(error))).finally(refresh);
   };
 
-  if (!song) {
-    return (
-      <View style={styles.screen}>
-        <Stack.Screen options={{ title: 'ChordFlow test page' }} />
-        <Text style={styles.note}>{status}</Text>
-      </View>
-    );
-  }
-
-  const shown = createTransposer(song, transpose);
-  const lines = song.sections.flatMap((s) => s.blocks).filter((b): b is LyricLine => b.type === 'lyric');
-  const line = lines.find((l) => l.id === lineId);
-
-  const changeLine = (text: string) => {
-    if (!line) return;
-    const cursor = selectionEnd.current === null ? undefined : cursorAfterEdit(line.text, text, selectionEnd.current);
-    const edited = editLineText(line, text, cursor);
-    changeSong({
-      ...song,
-      sections: song.sections.map((s) => ({ ...s, blocks: s.blocks.map((b) => (b.id === edited.id ? edited : b)) })),
-    });
-  };
+  const found = library ? searchSongs(library.songs, query) : [];
+  const empty = library !== null && library.songs.length === 0;
 
   return (
-    <View style={styles.screen}>
-      <Stack.Screen options={{ title: 'ChordFlow test page' }} />
-      <View style={styles.row}>
-        <Choice label="−1" hint="A whole tone lower" onPress={() => moveKey(-2)} />
-        <Choice label="−½" hint="Half a tone lower" onPress={() => moveKey(-1)} />
-        <Text style={styles.value}>{formatTones(transpose)}</Text>
-        <Choice label="+½" hint="Half a tone higher" onPress={() => moveKey(1)} />
-        <Choice label="+1" hint="A whole tone higher" onPress={() => moveKey(2)} />
-      </View>
-      <View style={styles.row}>
-        <Choice label="English" on={naming === 'english'} onPress={() => changeNaming('english')} />
-        <Choice label="Magyar" on={naming === 'hungarian'} onPress={() => changeNaming('hungarian')} />
-      </View>
-      <View style={styles.row}>
-        {SIZES.map((size) => (
-          <Choice key={size} label={String(size)} on={size === fontSize} onPress={() => changeView({ transpose, fontSize: size })} />
-        ))}
-      </View>
-      {line && (
+    <View style={styles.page}>
+      <Stack.Screen
+        options={{
+          title: 'ChordFlow',
+          headerRight: () => (
+            <Link href="/settings" asChild>
+              <Pressable accessibilityRole="button" style={styles.headerButton}>
+                <Text style={styles.headerLabel}>Settings</Text>
+              </Pressable>
+            </Link>
+          ),
+        }}
+      />
+      {!empty && (
         <TextInput
-          key={line.id}
-          accessibilityLabel="Lyrics"
-          style={styles.input}
-          value={line.text}
-          onChangeText={changeLine}
-          onSelectionChange={(event) => {
-            selectionEnd.current = event.nativeEvent.selection.end;
-          }}
+          accessibilityLabel="Search songs"
+          placeholder="Search title or artist"
+          placeholderTextColor={colors.muted}
+          style={styles.search}
+          value={query}
+          onChangeText={setQuery}
+          autoCorrect={false}
+          returnKeyType="search"
         />
       )}
-      <Text style={styles.note}>{status}</Text>
+      {problem && <View style={styles.notice}><Note kind="danger">{problem}</Note></View>}
 
-      <ScrollView contentContainerStyle={styles.song}>
-        <Text style={styles.title}>{song.meta.title}</Text>
-        {shown.key && <Text style={styles.note}>Key: {formatKey(shown.key, naming)}</Text>}
-        {song.sections.map((section) => (
-          <View key={section.id} style={styles.section}>
-            <Text style={styles.label}>{section.label}</Text>
-            {section.blocks.map(
-              (block) =>
-                block.type === 'lyric' && (
-                  <Pressable
-                    key={block.id}
-                    onPress={() => {
-                      selectionEnd.current = null;
-                      setLineId(block.id === lineId ? null : block.id);
-                    }}
-                    style={block.id === lineId && styles.selected}>
-                    <SongLine
-                      text={block.text}
-                      chords={block.chords.map((c) => ({ at: c.at, name: formatChord(shown.chord(c.chord), naming) }))}
-                      fontSize={fontSize}
-                    />
-                  </Pressable>
-                ),
-            )}
+      <FlatList
+        data={found}
+        keyExtractor={(song) => song.id}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.list}
+        ListHeaderComponent={
+          library?.reminder && !query.trim() ? (
+            <Pressable accessibilityRole="button" style={styles.reminder} onPress={() => router.push('/backup')}>
+              <Note kind="warning">{library.reminder}</Note>
+              <Text style={styles.reminderAction}>Back up now</Text>
+            </Pressable>
+          ) : undefined
+        }
+        ListEmptyComponent={
+          empty ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>Your songbook is empty</Text>
+              <Note>Add your first song, or bring your songs back from a backup file.</Note>
+              <Button label="Restore a backup" onPress={() => router.push('/backup')} />
+            </View>
+          ) : library ? (
+            <View style={styles.empty}><Note>No song matches “{query.trim()}”.</Note></View>
+          ) : undefined
+        }
+        renderItem={({ item }) => (
+          <View style={styles.row}>
+            <Pressable accessibilityRole="button" style={styles.song} onPress={() => router.push({ pathname: '/song/[id]', params: { id: item.id } })}>
+              <Text style={styles.key} numberOfLines={1}>{item.key ? formatKey(item.key, chordNaming) : ''}</Text>
+              <View style={styles.words}>
+                <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
+                {item.artist && <Text style={styles.detail} numberOfLines={1}>{item.artist}</Text>}
+                <Text style={styles.detail}>{`${item.bpm ? `${item.bpm} BPM, changed` : 'Changed'} ${day(item.updatedAt)}`}</Text>
+              </View>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`More for ${item.title}`} style={styles.more} onPress={() => setOpen({ song: item, step: 'menu' })}>
+              <Text style={styles.moreLabel}>⋮</Text>
+            </Pressable>
           </View>
-        ))}
-        <Text style={styles.note}>Tap a line to edit its words.</Text>
-        <View style={styles.row}>
-          <Choice label="Restore the sample song" onPress={() => changeSong(lyricsSample)} />
-        </View>
-        <Text style={styles.note}>
-          <Link href="/prototypes/pdf" style={styles.link}>PDF view of this song</Link>
-          {'      '}
-          <Link href="/prototypes/grid" style={styles.link}>Touch grid test</Link>
-        </Text>
-      </ScrollView>
+        )}
+      />
+
+      <View style={[styles.footer, { paddingBottom: 12 + bottom }]}>
+        <Button label="New song" kind="main" onPress={() => router.push('/new')} />
+      </View>
+
+      {open?.step === 'menu' && (
+        <Sheet title={open.song.title} onClose={() => setOpen(null)}>
+          <Button
+            label="Edit details"
+            onPress={() => {
+              setOpen(null);
+              router.push({ pathname: '/details/[id]', params: { id: open.song.id } });
+            }}
+          />
+          <Button label="Duplicate" onPress={() => run(duplicate(open.song.id))} />
+          <Button label="Delete" kind="danger" onPress={() => setOpen({ ...open, step: 'delete' })} />
+        </Sheet>
+      )}
+      {open?.step === 'delete' && (
+        <Sheet
+          title={`Delete “${open.song.title}”?`}
+          message="It disappears from the library. Only a backup file can bring it back."
+          onClose={() => setOpen(null)}>
+          <Button label="Delete song" kind="danger" onPress={() => run(getStorage().then(({ songs }) => songs.remove(open.song.id)))} />
+          <Button label="Keep song" onPress={() => setOpen(null)} />
+        </Sheet>
+      )}
     </View>
   );
 }
 
-function Choice({ label, hint, on = false, onPress }: { label: string; hint?: string; on?: boolean; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={hint} onPress={onPress} style={[styles.button, on && styles.buttonOn]}>
-      <Text style={[styles.buttonText, on && styles.buttonTextOn]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, padding: 12, gap: 8 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-  value: { color: '#F3EEE3', fontSize: 16, minWidth: 96, textAlign: 'center' },
-  button: { minWidth: 48, minHeight: 48, paddingHorizontal: 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#24221F' },
-  buttonOn: { backgroundColor: '#7FB5AC' },
-  buttonText: { color: '#F3EEE3', fontSize: 16 },
-  buttonTextOn: { color: '#141311', fontWeight: '700' },
-  input: { color: '#F3EEE3', fontSize: 18, minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: '#7FB5AC', paddingHorizontal: 12 },
-  note: { color: '#B8B0A1', fontSize: 14 },
-  link: { color: '#7FB5AC', textDecorationLine: 'underline' },
-  song: { paddingVertical: 8, paddingBottom: 48, gap: 16 },
-  title: { color: '#F3EEE3', fontSize: 24, fontWeight: '700' },
-  section: { gap: 8 },
-  label: { color: '#B8B0A1', fontSize: 13, fontWeight: '700' },
-  selected: { backgroundColor: '#24221F', borderRadius: 8 },
-});
+const useStyles = themed((c) => ({
+  page: { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  headerButton: { minHeight: 48, paddingHorizontal: 16, justifyContent: 'center' },
+  headerLabel: { color: c.text, fontSize: 16 },
+  search: { minHeight: 52, marginHorizontal: 16, marginTop: 8, marginBottom: 4, paddingHorizontal: 16, borderRadius: 26, backgroundColor: c.surface, color: c.text, fontSize: 17 },
+  notice: { paddingHorizontal: 20, paddingVertical: 8 },
+  list: { paddingVertical: 8, flexGrow: 1 },
+  reminder: { marginHorizontal: 16, marginVertical: 8, padding: 16, gap: 4, borderRadius: 12, borderWidth: 1, borderColor: c.warning },
+  reminderAction: { color: c.text, fontSize: 16, fontWeight: '600' },
+  // An index like in a printed songbook: the key stands in its own column, in the colour of the chords.
+  row: { flexDirection: 'row', alignItems: 'stretch' },
+  song: { flex: 1, flexDirection: 'row', alignItems: 'baseline', paddingVertical: 14, paddingLeft: 16 },
+  key: { width: 58, color: c.accent, fontSize: 19, fontWeight: '700' },
+  words: { flex: 1, gap: 3 },
+  title: { color: c.text, fontSize: 20, lineHeight: 27, fontFamily: TITLE_FONT },
+  detail: { color: c.muted, fontSize: 15 },
+  more: { width: 56, alignItems: 'center', justifyContent: 'center' },
+  moreLabel: { color: c.muted, fontSize: 24 },
+  empty: { flex: 1, justifyContent: 'center', padding: 24, gap: 16 },
+  emptyTitle: { color: c.text, fontSize: 26, lineHeight: 34, fontFamily: TITLE_FONT },
+  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.line },
+}));

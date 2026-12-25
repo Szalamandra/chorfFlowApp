@@ -1,12 +1,14 @@
 // Browser preview of prototype 2. It shows the print layout only: the real PDF is made on Android.
-import { Stack } from 'expo-router';
-import { createElement, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { createElement, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
 import { formatKey } from '@/music/chord';
 import { formatTones, transposeKey } from '@/music/transpose';
-import { loadShownSong, type ShownSong } from '@/prototypes/shown-song';
 import { pageDimensions, songHtml, type PageSetup } from '@/prototypes/song-html';
+import { useSettings } from '@/settings/settings-context';
+import { useSong } from '@/storage/use-song';
+import { themed } from '@/theme';
 
 const SETUPS: PageSetup[] = [
   { size: 'A4', landscape: false },
@@ -18,15 +20,13 @@ const setupName = (page: PageSetup) => `${page.size} ${page.landscape ? 'landsca
 
 export default function PdfPreview() {
   const [page, setPage] = useState<PageSetup>({ size: 'A4', landscape: false });
-  const [shown, setShown] = useState<ShownSong | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const styles = useStyles();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [state] = useSong(id);
+  const { chordNaming: naming } = useSettings().settings;
 
-  useEffect(() => {
-    loadShownSong()
-      .then(setShown)
-      .catch((error: unknown) => setProblem(error instanceof Error ? error.message : String(error)));
-  }, []);
-
+  const shown = state.status === 'ok' ? { song: state.song, transpose: state.view.transpose, naming } : null;
+  const problem = state.status === 'problem' ? state.problem : null;
   const key = shown?.song.meta.key;
 
   return (
@@ -64,10 +64,10 @@ export default function PdfPreview() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((c) => ({
   screen: { flex: 1, padding: 16, gap: 12 },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  button: { minHeight: 44, paddingHorizontal: 16, borderRadius: 10, backgroundColor: '#24221F', justifyContent: 'center' },
-  buttonText: { color: '#F3EEE3' },
-  note: { color: '#B8B0A1', fontSize: 13 },
-});
+  button: { minHeight: 44, paddingHorizontal: 16, borderRadius: 10, backgroundColor: c.surface, justifyContent: 'center' },
+  buttonText: { color: c.text },
+  note: { color: c.muted, fontSize: 13 },
+}));

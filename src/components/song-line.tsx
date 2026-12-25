@@ -1,6 +1,7 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { CHORD_SCALE, estimateWidth, layoutLine, type PlacedChord, type Segment } from '@/music/layout';
+import { themed } from '@/theme';
 
 type Props = { text: string; chords: readonly PlacedChord[]; fontSize: number };
 
@@ -10,6 +11,7 @@ const keepSpaces = (text: string) => text.replace(/ /g, '\u00A0') || '\u200B';
 
 /** One lyric line with its chords above it. Long lines wrap, and each chord stays on its letter. */
 export function SongLine({ text, chords, fontSize }: Props) {
+  const styles = useStyles();
   const hasChords = chords.length > 0;
   // A line with only chords, such as an intro, needs no empty row for the words.
   const hasWords = text.trim() !== '' || !hasChords;
@@ -29,6 +31,7 @@ export function SongLine({ text, chords, fontSize }: Props) {
 type SegmentProps = { segment: Segment; fontSize: number; showChord: boolean; showWords: boolean };
 
 function SongSegment({ segment, fontSize, showChord, showWords }: SegmentProps) {
+  const styles = useStyles();
   const chordSize = fontSize * CHORD_SCALE;
   const chordStyle = [styles.chord, { fontSize: chordSize, lineHeight: chordSize * 1.35 }];
   return (
@@ -59,14 +62,14 @@ function SongSegment({ segment, fontSize, showChord, showWords }: SegmentProps) 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((c) => ({
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
   // A word wider than the screen may break between its own segments.
   word: { flexDirection: 'row', flexWrap: 'wrap', maxWidth: '100%', alignItems: 'flex-end' },
   lyricRow: { flexDirection: 'row', alignItems: 'center' },
   gap: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', overflow: 'hidden' },
   // Positioned on its own, so the line never takes up space itself.
-  hyphen: { position: 'absolute', left: 2, right: 2, backgroundColor: '#8D8678' },
-  chord: { color: '#7FB5AC', fontWeight: '700' },
-  lyric: { color: '#F3EEE3' },
-});
+  hyphen: { position: 'absolute', left: 2, right: 2, backgroundColor: c.gap },
+  chord: { color: c.accent, fontWeight: '700' },
+  lyric: { color: c.text },
+}));

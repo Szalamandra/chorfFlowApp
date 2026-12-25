@@ -1,9 +1,11 @@
 // Phase 0 prototype 3: can a thumb hit the right cell, and does the grid scroll smoothly?
 import { Stack } from 'expo-router';
 import { memo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Gesture, GestureDetector, ScrollView } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-worklets';
+
+import { themed } from '@/theme';
 
 const STRINGS = ['e', 'B', 'G', 'D', 'A', 'E'];
 const MEASURES = 8;
@@ -23,6 +25,7 @@ const nextTarget = (): Cell => ({
 });
 
 const GridLines = memo(function GridLines({ stepWidth, rowHeight }: { stepWidth: number; rowHeight: number }) {
+  const styles = useStyles();
   return (
     <>
       {STRINGS.map((name, row) => (
@@ -42,6 +45,7 @@ const GridLines = memo(function GridLines({ stepWidth, rowHeight }: { stepWidth:
 });
 
 export default function GridPrototype() {
+  const styles = useStyles();
   const [stepWidth, setStepWidth] = useState(36);
   const [rowHeight, setRowHeight] = useState(44);
   const [notes, setNotes] = useState<Record<string, number>>({});
@@ -123,6 +127,7 @@ export default function GridPrototype() {
 }
 
 function Choice(props: { label: string; options: number[]; value: number; onChange: (value: number) => void }) {
+  const styles = useStyles();
   return (
     <View style={styles.choice}>
       <Text style={styles.choiceLabel}>{props.label}</Text>
@@ -138,21 +143,21 @@ function Choice(props: { label: string; options: number[]; value: number; onChan
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((c) => ({
   screen: { flex: 1, padding: 12, gap: 12 },
   choice: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  choiceLabel: { color: '#B8B0A1', width: 88 },
-  button: { minWidth: 48, minHeight: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#24221F' },
-  buttonOn: { backgroundColor: '#7FB5AC' },
-  buttonText: { color: '#F3EEE3', fontSize: 16 },
-  buttonTextOn: { color: '#141311', fontWeight: '700' },
-  string: { position: 'absolute', left: 0, height: 1, backgroundColor: '#5A554C' },
-  beat: { position: 'absolute', top: 0, width: 1, backgroundColor: '#38352F' },
-  bar: { position: 'absolute', top: 0, width: 2, backgroundColor: '#B8B0A1' },
-  note: { position: 'absolute', borderRadius: 6, backgroundColor: '#7FB5AC', alignItems: 'center', justifyContent: 'center' },
-  noteText: { color: '#141311', fontWeight: '700', fontSize: 16 },
-  target: { position: 'absolute', borderWidth: 3, borderColor: '#D9B36C', borderRadius: 6 },
-  start: { minHeight: 52, borderRadius: 12, backgroundColor: '#24221F', alignItems: 'center', justifyContent: 'center' },
-  startText: { color: '#F3EEE3', fontSize: 16, fontWeight: '600' },
-  result: { color: '#F3EEE3', fontSize: 16 },
-});
+  choiceLabel: { color: c.muted, width: 88 },
+  button: { minWidth: 48, minHeight: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface },
+  buttonOn: { backgroundColor: c.accent },
+  buttonText: { color: c.text, fontSize: 16 },
+  buttonTextOn: { color: c.onAccent, fontWeight: '700' },
+  string: { position: 'absolute', left: 0, height: 1, backgroundColor: c.gap },
+  beat: { position: 'absolute', top: 0, width: 1, backgroundColor: c.line },
+  bar: { position: 'absolute', top: 0, width: 2, backgroundColor: c.muted },
+  note: { position: 'absolute', borderRadius: 6, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' },
+  noteText: { color: c.onAccent, fontWeight: '700', fontSize: 16 },
+  target: { position: 'absolute', borderWidth: 3, borderColor: c.warning, borderRadius: 6 },
+  start: { minHeight: 52, borderRadius: 12, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  startText: { color: c.text, fontSize: 16, fontWeight: '600' },
+  result: { color: c.text, fontSize: 16 },
+}));

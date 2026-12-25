@@ -4,7 +4,7 @@ ChordFlow is a private Android app for writing, practising and printing song she
 
 This plan replaces the earlier drafts in [docs/archive/](docs/archive/). Don't build from those. The rules that apply to every phase are in [CLAUDE.md](CLAUDE.md).
 
-**Status:** Phase 1 is built and works in the browser preview. Still open: its check on a phone (songs survive closing and reopening the app). The three open Phase 0 phone checks are listed under the phases that need them.
+**Status:** Phases 1 and 2 are built and work in the browser preview. Still open are their checks on a phone: songs survive closing and reopening the app (Phase 1), and export, uninstall, reinstall and import give identical songs (Phase 2). The three open Phase 0 phone checks are listed under the phases that need them.
 
 ## Scope
 
@@ -123,15 +123,34 @@ type PianoBlock = {
 - A tab or piano block copies the song's time signature when it is created. Changing the song's setting later affects new blocks only.
 - Octaves and note names are derived from `midi`, never stored.
 
+**Pasted text**
+- A line is a chord line when it has at least one chord, and everything else on it is a chord or a mark such as `|`, `x2` or `N.C.`. Marks are kept as `{ text }` chords, in their place in the order.
+- Brackets and bar lines that touch a chord, as in `(Am` or `|G|`, become marks of their own, so the chord still transposes. They share its place. Parentheses that belong to the chord, as in `C(add9)`, stay part of it.
+- Each chord goes to the letter below it. Before the first letter, it goes to the first letter. Above a space, it goes to the start of the next word. Past the end of the line, it goes after the last letter.
+- Columns are counted in visible characters, and a tab character reaches to the next multiple of 8. Spaces at both ends of the words are removed, and the chords shift with them.
+- A chord line followed by anything other than a plain line of words becomes a chord-only line.
+- Chords inside the words, as in `[Am]Hello`, are read too, at exactly the place where they stand. Brackets without a chord stay in the words. A line with only bracketed chords is a chord-only line.
+- A blank line starts a new section. So does a label on its own line: any text in square brackets that isn't a chord, or a known name in English or Hungarian, such as `Verse 1`, `Chorus:`, `Refrén` or `2. versszak`. The label is stored without brackets and colon. A label with nothing under it is kept as an empty section. A blank line directly after a label doesn't end its section.
+- A label may share its line with chords, as in `Intro: Am F C`. The chords then become a chord-only line in that section.
+- A section without a label stays unnamed (an empty label).
+- Lines of a guitar tab stay plain text lines.
+- Chord names are read in English or Hungarian naming, chosen for each paste.
+- Any line can be switched by hand between chords and plain words. Nothing pasted disappears silently.
+
+**New songs and copies**
+- Only the title is required. The key is typed in the chosen chord naming, and BPM accepts `92.5` and `92,5`.
+- A duplicate gets a new ID, "(copy)" after its title, and the same view settings.
+
 ## Storage and backup
 
-**SQLite, three tables**
+**SQLite, four tables**
 
 | Table | Contents |
 |---|---|
 | `songs` | `id`, `doc` (the song as JSON), `schema_version`, `revision`, `deleted_at`, plus copies of title, artist, kind, key, BPM and updated date for the library list |
 | `song_view_prefs` | Per song: preset, visible layers, instrument, transpose, font size, scroll speed |
 | `app_prefs` | Theme, chord naming, PDF defaults, date of the last export |
+| `restore_snapshots` | The last three copies of the library, each made just before a restore |
 
 - The library columns are written from the document in the same statement that saves it, so they can't drift apart.
 - `revision` goes up on every save. Deleting sets `deleted_at`. With UUIDs, that is enough to add sync later without a rewrite.
@@ -142,12 +161,34 @@ type PianoBlock = {
 - Zustand holds the open song and its undo history. Edits use Immer and produce a new document each time, so undo is a list of earlier documents.
 - Autosave runs shortly after each change, and immediately when the app goes to the background.
 
-**Backup**
-- A backup is one versioned JSON file with all songs, view settings and app settings, sent through the Android share sheet.
-- Restore checks the whole file first, shows what it contains, then offers **Merge** or **Replace**.
-- Merge skips identical songs. If a song with the same ID differs, both versions are kept.
-- A snapshot is saved inside the app before every restore, and the restore runs in one transaction.
-- The app shows the date of the last export and reminds you when it is old. It can't know whether the file was actually kept, and says so.
+**Backup file**
+- A backup is one versioned JSON file, sent through the Android share sheet. It holds the date, the app settings, and each song with its updated date and view settings.
+- Songs the app can't read are left out of the export, and the app names them.
+- Before a restore, the whole file is checked and its contents are shown. A file with a newer format, or with a song from a newer app version, is refused.
+- Damaged songs in the file are named and skipped. The app then offers only Merge. A second song with the same ID in one file counts as damaged.
+- Android's own automatic backup is turned off (`allowBackup` in `app.json`), because it would copy the songs to Google Drive without asking.
+
+**Restore**
+
+| | Merge | Replace |
+|---|---|---|
+| Song only in the file | Added | Added |
+| Same song in both | Skipped | Kept, with the file's date and view settings |
+| Same ID, different content | The file's version is added as a new song, with a new ID and "(from backup)" after its title | The file's version wins |
+| Song only in the app | Kept | Deleted |
+| App settings | Kept | Taken from the file |
+
+- Two songs are the same when everything in the document is equal. The updated date and view settings don't count.
+- Merging the same file twice adds nothing the second time: a "(from backup)" song is skipped when the library already has one with the same content.
+- A song deleted in the app comes back under its own ID if the file has it.
+- A stored song the app can't read is never replaced or deleted by a restore. If the file has a song with that ID, it is added as a new song, "(from backup)".
+- A restore runs in one transaction, together with the copy made before it. If anything fails, nothing changes.
+- "Undo last restore" puts the newest copy back in the same way as Replace, and keeps the state before the undo in its place.
+
+**Reminder**
+- The library shows a reminder when a song has changed since the last export, and that export is more than 14 days old or was never made.
+- The date only means that the share sheet was opened. The app can't know whether the file was kept, and says so.
+- After Replace, the date of the file counts as the last export if it is newer.
 
 ## Phases
 
@@ -187,10 +228,12 @@ Three throwaway prototypes, each answering one question:
 ### Phase 2: Library, create and backup
 
 - Library: title, artist, key, BPM and updated date, with search
-- Create a song: title, artist, links, key, BPM, time signature, capo, notes and pasted lyrics. Blank lines in pasted lyrics start a new section.
+- Create a song: title, artist, links, key, BPM, time signature, capo, notes and pasted text
+- Pasted text with chords above the words becomes lyrics with chords, with a preview before saving
+- Edit a song's details later, with the same form
 - Duplicate, and delete with confirmation
 - Backup and restore as described above
-- Settings: light or dark theme, and English or Hungarian chord names
+- Settings: dark theme (the default), light, or same as the phone, and English or Hungarian chord names
 
 New songs are lyrics songs until Phase 7, because an instrumental has nothing to edit before then.
 
@@ -300,13 +343,12 @@ Notes are shown on a labelled grid, not as sheet music.
 
 In this order, one at a time:
 
-1. **Import pasted "chords above lyrics" text.** Probably the biggest time-saver for entering songs.
-2. **Bar-based chord charts** for instrumentals.
-3. **Timing and small extras:** line timing by tapping along, which makes line and chord highlighting possible in practice mode. Also a metronome, chord inversions, sheet music notation, and password-protected backups.
-4. **Optional sync.** Whole songs only. If two devices changed the same song, keep both copies. The app stays fully usable without an account, and nothing uploads without being asked. Sync doesn't replace backups, because deletions sync too. Choose the service then.
-5. **AI, starting with one real feature:** chord suggestions for lyrics you supply. These are creative suggestions, not the original recording's chords.
-6. **Audio analysis** of files you supply: key, tempo and chord drafts first, then note drafts. Try Basic Pitch (Apache-2.0) for notes. Essentia.js is AGPL-3.0 and its npm package was last updated in 2022, so check both points before relying on it.
-7. **Live listening, lyric alignment, section labelling and instrumental transcription,** only if step 6 proves accurate enough. Models that run on the phone belong here too.
+1. **Bar-based chord charts** for instrumentals.
+2. **Timing and small extras:** line timing by tapping along, which makes line and chord highlighting possible in practice mode. Also a metronome, chord inversions, sheet music notation, and password-protected backups.
+3. **Optional sync.** Whole songs only. If two devices changed the same song, keep both copies. The app stays fully usable without an account, and nothing uploads without being asked. Sync doesn't replace backups, because deletions sync too. Choose the service then.
+4. **AI, starting with one real feature:** chord suggestions for lyrics you supply. These are creative suggestions, not the original recording's chords.
+5. **Audio analysis** of files you supply: key, tempo and chord drafts first, then note drafts. Try Basic Pitch (Apache-2.0) for notes. Essentia.js is AGPL-3.0 and its npm package was last updated in 2022, so check both points before relying on it.
+6. **Live listening, lyric alignment, section labelling and instrumental transcription,** only if step 5 proves accurate enough. Models that run on the phone belong here too.
 
 Rules for AI features:
 
