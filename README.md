@@ -16,6 +16,7 @@ npm install
 
 | Command | What it does |
 |---|---|
+| `npm run web` | Browser preview at http://localhost:8081, updated as you edit |
 | `npm test` | Runs the tests |
 | `npm run typecheck` | Checks the types |
 | `npm run lint` | Checks the code style |
@@ -23,6 +24,8 @@ npm install
 | `npm run apk -- --emulator` | Builds a signed APK for the Android emulator |
 
 APKs are saved in `dist/`.
+
+The browser preview is for following progress. It can't show the real PDF, sharing, or how the touch grid feels under a thumb, so each phase is still checked on a phone.
 
 ## How the APK build works
 
