@@ -1,0 +1,50 @@
+# ChordFlow
+
+A private, offline Android app for song sheets: lyrics with chords, guitar tabs, piano notes, practice and PDF export.
+
+[PLAN.md](PLAN.md) says what is being built and in which order. [CLAUDE.md](CLAUDE.md) has the working rules.
+
+## Set up
+
+You need Node.js 22.13 or newer, the Android SDK (`ANDROID_HOME` set), and Java 17 for building the APK.
+
+```
+npm install
+```
+
+## Everyday commands
+
+| Command | What it does |
+|---|---|
+| `npm test` | Runs the tests |
+| `npm run typecheck` | Checks the types |
+| `npm run lint` | Checks the code style |
+| `npm run apk` | Builds a signed APK for a phone |
+| `npm run apk -- --emulator` | Builds a signed APK for the Android emulator |
+
+APKs are saved in `dist/`.
+
+## How the APK build works
+
+Android builds on Windows fail on folder names with accented letters and on very long paths. `npm run apk` therefore copies the project to `D:\cfbuild\app` and builds there. Edit only the project itself, because the copy is overwritten every time.
+
+During the build, Java uses Windows' certificate list. Avast scans web traffic with its own certificate, and without this setting every download fails with "PKIX path building failed".
+
+Java 17 is expected in `D:\cfbuild\jdk17`. The options at the top of [scripts/build-apk.mjs](scripts/build-apk.mjs) change these locations.
+
+## Signing key
+
+The key is in `chordflow-signing` in your Windows user folder, not in this project. **Keep a copy of that folder somewhere other than this PC.**
+
+Android installs an update only if it is signed with the same key. Without the key, the app has to be uninstalled first, and that deletes the songs on the phone.
+
+`signing.json` in that folder names the key file and holds its password:
+
+```json
+{
+  "storeFile": "chordflow-release.keystore",
+  "storePassword": "...",
+  "keyAlias": "chordflow",
+  "keyPassword": "..."
+}
+```
