@@ -4,7 +4,7 @@ ChordFlow is a private Android app for writing, practising and printing song she
 
 This plan replaces the earlier drafts in [docs/archive/](docs/archive/). Don't build from those. The rules that apply to every phase are in [CLAUDE.md](CLAUDE.md).
 
-**Status:** no app code yet. Next step: Phase 0.
+**Status:** Phase 1 is built and works in the browser preview. Still open: its check on a phone (songs survive closing and reopening the app). The three open Phase 0 phone checks are listed under the phases that need them.
 
 ## Scope
 
@@ -35,10 +35,10 @@ type SongDoc = {
     title: string;
     artist?: string;
     kind: 'lyrics' | 'instrumental';
-    key?: string;
+    key?: string;                  // 'Am', 'Bb'
     bpm?: number;
     timeSignature: { beats: number; unit: number };
-    capo: number;                  // 0 = none
+    capo: number;                  // 0 = none, up to 11
     links: string[];               // references only
     notes: string;
   };
@@ -63,11 +63,11 @@ type TabBlock = {
   type: 'tab';
   id: string;
   timeSignature: { beats: number; unit: number };
-  tuning: number[];                // MIDI pitch of each open string
+  tuning: number[];                // MIDI pitch of each open string, string 1 first
   measures: {
     id: string;
     notes: { id: string; tick: number; durationTicks: number; string: number; fret: number }[];
-  }[];
+  }[];                             // string 1 is the thinnest, fret 0 to 24
 };
 
 type PianoBlock = {
@@ -85,23 +85,37 @@ type PianoBlock = {
 
 **Chord position**
 - `at` is a position in the line counted in visible characters (graphemes), from 0 to the length of the text. An accented letter counts as one.
+- A chord belongs to the letter it sits on. At the length of the text, it sits after the last letter.
 - Text is normalised to Unicode NFC when it is entered.
 - Chords with the same `at` are shown in array order. A chord-only line, such as an intro, has empty text and every chord at 0.
 
 **Editing lyrics under chords**
 - Chords before the edit stay where they are.
-- Chords after the edit shift with the text.
+- Chords after the edit shift with the text. Text typed directly before a chord's letter moves the chord along.
+- A chord after the last letter stays where it is when text is added at the end, so the new words appear under it. If the end of the line is replaced or deleted, that chord stays after the last letter.
 - Chords inside deleted text move to the point of the edit. They are never deleted silently.
 
 **Chords**
-- Chords are stored in English spelling. German/Hungarian naming (H for B, B for B♭) is a display setting.
-- An unknown suffix is kept as typed. The root and bass still transpose.
+- Chords are stored in English spelling. Hungarian/German naming (H for B, B for B♭) is a setting for typing and display. English is the default.
+- In Hungarian naming, typing `H7` stores B7, and typing `B` or `Bb` stores Bb.
+- An unusual suffix is kept as typed. The root and bass still transpose.
+- A word that only starts with a chord letter, such as `Coda`, is kept as `{ text }`.
 - `{ text }` chords are shown as typed and never transpose.
 - Stored chords are the shapes as played. The capo is shown as information and doesn't change them.
 
 **Transpose**
 - Transpose is a view setting and never changes the stored song.
 - It moves chords and piano notes. Tabs stay as written, and the app says so whenever a tab is visible.
+- By 0 semitones, or a whole octave, chords stay exactly as written.
+- Otherwise sharps or flats follow the new key. In C major, in A minor and in songs without a key, they follow what the song already uses most, and sharps win a tie.
+
+**Tight chords**
+- A chord may hang over following letters that have no chord. A gap opens only when it would collide with the next chord.
+- Inside a word, a hyphen line fills the gap, so the word still reads as one. Between words the gap stays empty.
+- Hyphens are only drawn. They are never stored in the lyrics.
+
+**Limits**
+- Every ID is unique within its song. Chords stay inside their line, and notes inside their measure.
 
 **Timing**
 - There are 480 ticks per quarter note. `tick` counts from the start of the measure.
@@ -121,7 +135,8 @@ type PianoBlock = {
 
 - The library columns are written from the document in the same statement that saves it, so they can't drift apart.
 - `revision` goes up on every save. Deleting sets `deleted_at`. With UUIDs, that is enough to add sync later without a rewrite.
-- A document is validated when it is loaded. An older `schemaVersion` is upgraded by a tested function. A song that fails validation is reported and left untouched, never overwritten.
+- Database work runs one job at a time through a queue, because the browser preview doesn't support Expo's exclusive transactions.
+- A document is validated when it is loaded. An older `schemaVersion` is upgraded by a tested function. A song that fails validation, or was saved by a newer version of the app, is reported and left untouched, never overwritten.
 
 **Open song**
 - Zustand holds the open song and its undo history. Edits use Immer and produce a new document each time, so undo is a list of earlier documents.
@@ -140,11 +155,11 @@ Finish each phase before starting the next. A phase is done when its tests pass 
 
 ### Phase 0: Setup and risk checks
 
-Resolve first:
+Solved, and described in [README.md](README.md):
 
-- **Folder name.** The current path contains `í` (`chordíflowApp`). Android builds on Windows commonly fail on non-ASCII paths. The project needs to be in a folder with a plain name, such as `D:\projektek\chordflow`.
-- **Java.** Android Studio's Java 25 is what this PC uses. Check it against the Gradle version that Expo SDK 58 uses. If the build rejects it, install the version React Native recommends.
-- **Android SDK.** The NDK and command-line tools aren't installed. Add them if the build asks.
+- **Folder name.** The current path contains `í` (`chordíflowApp`). Android builds on Windows commonly fail on non-ASCII paths. The build therefore runs in a copy under `D:\cfbuild`.
+- **Java.** The build needs Java 17, which is unpacked in `D:\cfbuild\jdk17`. Android Studio keeps its own version.
+- **Downloads.** Avast re-signs web traffic, so the build uses Windows' certificate list.
 
 Build:
 
@@ -158,12 +173,13 @@ Three throwaway prototypes, each answering one question:
 2. **PDF:** on Android, do embedded fonts, landscape, page-break control and page numbers work? Expo's docs don't cover page numbers. If they don't work, drop them.
 3. **Touch grid:** can you place notes accurately with a thumb, and does the grid scroll smoothly?
 
-**Done when** the APK runs on the phone and `docs/phase-0-results.md` records an answer to each question.
+**Done when** the APK runs on the phone. Each question is answered before the phase that depends on it: wrapping in Phase 3, PDF before Phase 6, and the touch grid before Phase 7. Answers go in `docs/phase-0-results.md`.
 
 ### Phase 1: Model and storage
 
 - The schema, plus pure functions for chord shifting, transposing, chord parsing and line layout
 - The SQLite tables, migrations and song repository
+- A temporary test page in the browser preview for trying each of these
 - Two original sample songs: one with lyrics, and one instrumental with tab and piano blocks. The instrumental is test data only until Phase 7, when it can be shown in the app.
 
 **Done when** the logic tests pass, including accented text and chords at both ends of a line, and songs survive an app restart.
@@ -174,7 +190,7 @@ Three throwaway prototypes, each answering one question:
 - Create a song: title, artist, links, key, BPM, time signature, capo, notes and pasted lyrics. Blank lines in pasted lyrics start a new section.
 - Duplicate, and delete with confirmation
 - Backup and restore as described above
-- Light and dark theme
+- Settings: light or dark theme, and English or Hungarian chord names
 
 New songs are lyrics songs until Phase 7, because an instrumental has nothing to edit before then.
 
@@ -185,13 +201,13 @@ New songs are lyrics songs until Phase 7, because an instrumental has nothing to
 - Lyrics with chords above the right syllable, and section labels
 - Presets: Lyrics, Lyrics + Chords, Guitar, Piano, Custom
 - A bottom sheet to show or hide song details, section labels, lyrics, chords and chord diagrams
-- Transpose, font size, and a guitar/piano switch. Each song remembers its settings.
+- Transpose by half and whole tones, font size, and a guitar/piano switch. Each song remembers its settings.
 - Tap a chord for its diagram: a fretboard with fingers, open and muted strings, or a keyboard with note names
 - Portrait and landscape
 
 If there is no verified guitar shape for a chord, the app says so. It never invents a fingering.
 
-**Done when** long accented lines wrap on the phone with every chord in place.
+**Done when** long accented lines wrap on the phone with every chord in place, which also answers the first Phase 0 question.
 
 ### Phase 4: Lyrics and chord editor
 
@@ -212,7 +228,10 @@ If there is no verified guitar shape for a chord, the app says so. It never inve
 
 ### Phase 6: PDF
 
+First run the Phase 0 PDF prototype on the phone.
+
 - Export the current view, chosen content, or a preset
+- The PDF always shows the song as it is on the screen: in the chosen key, with that key in the heading, and with the chosen chord names
 - Presets: Lyrics, Lyrics + Chords, Guitar practice sheet and Piano accompaniment (lyrics, chords and diagrams for that instrument)
 - A4 or US Letter, portrait or landscape, font size, song details, section labels, and an optional page of chord diagrams
 - Page numbers, if Phase 0 showed that they work
@@ -223,6 +242,8 @@ If there is no verified guitar shape for a chord, the app says so. It never inve
 > **Milestone: from here the app is usable every day for lyrics and chords.**
 
 ### Phase 7: Guitar tab editor
+
+First run the Phase 0 touch grid test on the phone.
 
 - `StepGrid`: a touch grid of rows and time steps with a measure strip, step size (1/4, 1/8, 1/16), note length, selection, and undo. Here its rows are strings.
 - Create instrumental songs, and filter the library by song type
@@ -270,7 +291,8 @@ Notes are shown on a labelled grid, not as sheet music.
 - Install Expo packages with `npx expo install`, so versions match the SDK.
 - The viewer and the PDF use the same line-layout function, so they can't disagree.
 - PDF page size is set through width and height, and landscape swaps them. Fonts are embedded in the HTML. All song text is escaped.
-- For counting visible characters, check whether `Intl.Segmenter` exists in the app's JavaScript engine. If not, use `unicode-segmenter`.
+- Visible characters are counted with `unicode-segmenter` everywhere, so the phone and the browser preview always agree.
+- The browser preview (`npm run web`) is for development only. ChordFlow stays an Android app.
 - `expo-sqlite` doesn't run in Node, so repository tests use Node's built-in SQLite behind a small adapter.
 - Look: charcoal, warm off-black and ivory with a muted teal or gold accent. See [design_prompts/main.txt](design_prompts/main.txt).
 

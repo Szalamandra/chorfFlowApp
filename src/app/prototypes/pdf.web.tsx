@@ -1,9 +1,11 @@
 // Browser preview of prototype 2. It shows the print layout only: the real PDF is made on Android.
 import { Stack } from 'expo-router';
-import { createElement, useState } from 'react';
+import { createElement, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { sampleSections } from '@/prototypes/sample-song';
+import { formatKey } from '@/music/chord';
+import { formatTones, transposeKey } from '@/music/transpose';
+import { loadShownSong, type ShownSong } from '@/prototypes/shown-song';
 import { pageDimensions, songHtml, type PageSetup } from '@/prototypes/song-html';
 
 const SETUPS: PageSetup[] = [
@@ -16,7 +18,16 @@ const setupName = (page: PageSetup) => `${page.size} ${page.landscape ? 'landsca
 
 export default function PdfPreview() {
   const [page, setPage] = useState<PageSetup>({ size: 'A4', landscape: false });
-  const html = songHtml({ title: `Őszi <teszt> & "próba", ${setupName(page)}`, sections: sampleSections, fontBase64: '', page });
+  const [shown, setShown] = useState<ShownSong | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadShownSong()
+      .then(setShown)
+      .catch((error: unknown) => setProblem(error instanceof Error ? error.message : String(error)));
+  }, []);
+
+  const key = shown?.song.meta.key;
 
   return (
     <View style={styles.screen}>
@@ -28,21 +39,27 @@ export default function PdfPreview() {
           </Pressable>
         ))}
       </View>
-      <Text style={styles.note}>Layout only, without the embedded font, page breaks or page numbers.</Text>
-      {createElement('iframe', {
-        title: 'PDF layout',
-        srcDoc: html,
-        style: {
-          width: pageDimensions(page).width,
-          maxWidth: '100%',
-          flex: 1,
-          alignSelf: 'center',
-          background: '#fff',
-          border: 0,
-          padding: 24,
-          boxSizing: 'border-box',
-        },
-      })}
+      {shown && (
+        <Text style={styles.note}>
+          {setupName(page)}, {key ? `key ${formatKey(transposeKey(key, shown.transpose), shown.naming)} ` : ''}({formatTones(shown.transpose)})
+        </Text>
+      )}
+      <Text style={styles.note}>{problem ?? 'Layout only, without the embedded font, page breaks or page numbers.'}</Text>
+      {shown &&
+        createElement('iframe', {
+          title: 'PDF layout',
+          srcDoc: songHtml({ song: shown.song, transpose: shown.transpose, naming: shown.naming, fontBase64: '', page }),
+          style: {
+            width: pageDimensions(page).width,
+            maxWidth: '100%',
+            flex: 1,
+            alignSelf: 'center',
+            background: '#fff',
+            border: 0,
+            padding: 24,
+            boxSizing: 'border-box',
+          },
+        })}
     </View>
   );
 }

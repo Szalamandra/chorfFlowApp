@@ -7,6 +7,8 @@ Read [PLAN.md](PLAN.md) before starting work. It defines the song model, the pha
 ## Rules
 
 - Work on one phase at a time. Don't start the next until the current phase's "Done when" check passes, and update the status line in `PLAN.md` when it does.
+- End every step with something the user can see or try in the browser preview (`npm run web`), even when the work is mostly invisible.
+- Run `npm run check` after each step. It must pass.
 - The song document is the only source of truth. Views, PDFs and database columns are derived from it. Hiding or transposing never changes it.
 - Change songs only through the editor's update functions, so that undo and autosave always work.
 - Changing the song schema needs a new `schemaVersion`, an upgrade function and a test. Old backups must still import.

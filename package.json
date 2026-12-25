@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "apk": "node scripts/build-apk.mjs",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "check": "node scripts/check.mjs",
+    "preview": "node scripts/preview.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/literata": "^0.4.3",
@@ -18,6 +20,7 @@
     "expo": "~58.1.5",
     "expo-asset": "~58.0.21",
     "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.9",
     "expo-file-system": "~58.0.18",
     "expo-font": "~58.0.12",
     "expo-linking": "~58.0.18",
@@ -25,6 +28,7 @@
     "expo-router": "~58.1.2",
     "expo-sharing": "~58.0.25",
     "expo-splash-screen": "~58.0.16",
+    "expo-sqlite": "~58.0.20",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "react": "19.3.0",
@@ -35,7 +39,9 @@
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
     "react-native-web": "^0.21.4",
-    "react-native-worklets": "0.13.3"
+    "react-native-worklets": "0.13.3",
+    "unicode-segmenter": "^0.17.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@react-native/jest-preset": "0.88.2",

@@ -17,15 +17,14 @@ npm install
 | Command | What it does |
 |---|---|
 | `npm run web` | Browser preview at http://localhost:8081, updated as you edit |
-| `npm test` | Runs the tests |
-| `npm run typecheck` | Checks the types |
-| `npm run lint` | Checks the code style |
+| `npm run check` | Runs the type, style and logic checks together |
+| `npm run preview -- open:/ shot:page.png` | Clicks through the preview and takes screenshots. The steps are listed in [scripts/preview.mjs](scripts/preview.mjs). |
 | `npm run apk` | Builds a signed APK for a phone |
 | `npm run apk -- --emulator` | Builds a signed APK for the Android emulator |
 
 APKs are saved in `dist/`.
 
-The browser preview is for following progress. It can't show the real PDF, sharing, or how the touch grid feels under a thumb, so each phase is still checked on a phone.
+The browser preview is for following progress. Its songs are saved in that browser only, and the database can be open in one tab at a time. It can't show the real PDF, sharing, or how the touch grid feels under a thumb, so each phase is still checked on a phone.
 
 ## How the APK build works
 

@@ -1,0 +1,24 @@
+---
+name: preview-check
+description: Check a ChordFlow screen in the browser preview by clicking, typing, reloading and taking phone-sized screenshots. Use after changing any screen, and before telling the user that a step works.
+---
+
+# Check a screen in the browser preview
+
+1. Make sure the preview is running: `curl -s -o /dev/null -w "%{http_code}" http://localhost:8081` prints `200`. If not, start `npm run web` in the background with its output in a log file, and wait for the address to answer. The first load takes about 30 seconds.
+2. Run the steps in one command. Save screenshots in the session's temporary folder, not in the project:
+
+   ```
+   npm run preview -- open:/ "click:+1" "expect:Bm" "shot:C:/path/to/page.png"
+   ```
+
+   The available steps are listed at the top of `scripts/preview.mjs`. It reports page errors and exits with an error if a step fails.
+3. Open the screenshot and look at it. A passing command doesn't prove that the page looks right.
+4. To prove that something was saved, use `reload` followed by `expect:`, and then a second, separate run.
+
+## Good to know
+
+- After changing `metro.config.js`, `app.json` or the packages, restart the preview server.
+- The song database can be open in only one tab per browser. This tool uses its own browser profile, so it doesn't clash with the user's open tab.
+- Type into fields by their accessibility label: `fill:Lyrics=text`.
+- The preview can't show the real PDF, sharing, or touch accuracy. Those need a phone.

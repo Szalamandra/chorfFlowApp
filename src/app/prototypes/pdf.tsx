@@ -7,7 +7,7 @@ import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
-import { sampleSections } from '@/prototypes/sample-song';
+import { loadShownSong } from '@/prototypes/shown-song';
 import { pageDimensions, songHtml, type PageSetup } from '@/prototypes/song-html';
 
 const SETUPS: PageSetup[] = [
@@ -26,10 +26,11 @@ async function createPdf(page: PageSetup) {
   if (!font.localUri) throw new Error('The font file could not be read.');
 
   // Repeated so the song runs over several pages and page breaks fall in different places.
-  const sections = Array.from({ length: 6 }, () => sampleSections).flat();
+  const { song, transpose, naming } = await loadShownSong();
   const html = songHtml({
-    title: `Őszi <teszt> & "próba", ${setupName(page)}`,
-    sections,
+    song: { ...song, sections: Array.from({ length: 6 }, () => song.sections).flat() },
+    transpose,
+    naming,
     fontBase64: await new File(font.localUri).base64(),
     page,
   });
