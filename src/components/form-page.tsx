@@ -1,4 +1,5 @@
 import { useNavigation, usePreventRemove } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,11 +27,12 @@ export function FormPage({ save, onSave, problem, unsaved, children }: Props) {
   const styles = useStyles();
   const navigation = useNavigation();
   const { bottom } = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
   const [leaving, setLeaving] = useState<LeaveAction | null>(null);
   usePreventRemove(unsaved, ({ data }) => setLeaving(data.action));
 
   return (
-    <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'web' ? undefined : 'padding'} keyboardVerticalOffset={64}>
+    <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'web' ? undefined : 'padding'} keyboardVerticalOffset={headerHeight}>
       <ScrollView contentContainerStyle={styles.fields} keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>

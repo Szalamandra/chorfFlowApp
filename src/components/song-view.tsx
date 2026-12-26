@@ -10,6 +10,7 @@ import type { Chord, LyricLine, SongDoc } from '@/song/schema';
 import { shownShift } from '@/song/view';
 import { themed } from '@/theme';
 
+import { Button } from './button';
 import { GuitarDiagram, PianoDiagram } from './chord-diagram';
 import { Note } from './note';
 import { SongLine } from './song-line';
@@ -20,15 +21,14 @@ type Props = {
   naming: ChordNaming;
   /** Gets the chord as it is stored. */
   onChord?: (chord: Chord) => void;
-  /** Makes whole lines tappable, instead of their chords. */
-  onLine?: (line: LyricLine) => void;
-  chosenLine?: string | null;
+  /** Offered for a song without words. */
+  onAddWords?: () => void;
 };
 
 const isWebLink = (link: string) => /^https?:\/\//i.test(link);
 
 /** A song as its view settings ask for it. The song itself never changes here. */
-export function SongView({ song, view, naming, onChord, onLine, chosenLine }: Props) {
+export function SongView({ song, view, naming, onChord, onAddWords }: Props) {
   const styles = useStyles();
   const [problem, setProblem] = useState<string | null>(null);
   const { layers, instrument, fontSize } = view;
@@ -54,20 +54,16 @@ export function SongView({ song, view, naming, onChord, onLine, chosenLine }: Pr
     const marks = layers.chords ? line.chords.map(({ at, chord }) => ({ at, name: nameOf(chord) })) : [];
     // Without its chords, or without its words, a line can be empty.
     if (marks.length === 0 && (!layers.lyrics || line.chords.length > 0) && text.trim() === '') return null;
-    const content = (
-      <SongLine
-        text={text}
-        chords={marks}
-        fontSize={fontSize}
-        onChord={onChord && !onLine ? (name) => { const chord = chords.get(name); if (chord) onChord(chord); } : undefined}
-        tappable={chords}
-      />
-    );
-    if (!onLine) return <View key={line.id}>{content}</View>;
     return (
-      <Pressable key={line.id} onPress={() => onLine(line)} style={line.id === chosenLine && styles.chosen}>
-        {content}
-      </Pressable>
+      <View key={line.id}>
+        <SongLine
+          text={text}
+          chords={marks}
+          fontSize={fontSize}
+          onChord={onChord ? (name) => { const chord = chords.get(name); if (chord) onChord(chord); } : undefined}
+          tappable={chords}
+        />
+      </View>
     );
   };
 
@@ -98,7 +94,12 @@ export function SongView({ song, view, naming, onChord, onLine, chosenLine }: Pr
           </View>
         );
       })}
-      {song.sections.length === 0 && <Note>This song has no words yet.</Note>}
+      {song.sections.length === 0 && (
+        <View style={styles.section}>
+          <Note>This song has no words yet.</Note>
+          {onAddWords && <Button label="Add words" onPress={onAddWords} />}
+        </View>
+      )}
       {!layers.lyrics && !layers.chords && !layers.diagrams && <Note>Lyrics and chords are hidden. Open Display to show them again.</Note>}
 
       {layers.details && (notes !== '' || links.length > 0) && (
@@ -149,7 +150,6 @@ const useStyles = themed((c) => ({
   missing: { color: c.textSecondary, fontSize: 13, width: 72, textAlign: 'center' },
   section: { gap: 8 },
   label: { color: c.textSecondary, fontSize: 15, fontWeight: '700' },
-  chosen: { backgroundColor: c.surfaceRaised, borderRadius: 8 },
   about: { paddingTop: 16, borderTopWidth: 1, borderTopColor: c.border },
   notes: { color: c.text, fontSize: 16, lineHeight: 24 },
   link: { color: c.accentText, fontSize: 16, paddingVertical: 12, textDecorationLine: 'underline' },

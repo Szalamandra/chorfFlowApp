@@ -1,7 +1,11 @@
 import { Pressable, Text, View } from 'react-native';
 
+import { countLetters } from '@/music/graphemes';
 import { CHORD_SCALE, estimateWidth, layoutLine, type PlacedChord, type Segment } from '@/music/layout';
 import { themed } from '@/theme';
+
+/** A place in a line: a letter, and the chord on it, by its number in `chords`. */
+export type Place = { at: number; chord: number | null };
 
 type Props = {
   text: string;
@@ -11,6 +15,10 @@ type Props = {
   onChord?: (name: string) => void;
   /** The names that can be tapped. Marks such as "N.C." are left out. */
   tappable?: { has: (name: string) => boolean };
+  /** Called with the place that was tapped, for editing. Used instead of `onChord`. */
+  onPlace?: (place: Place) => void;
+  /** Keeps the row for chords even where there are none, so every word is easy to tap. */
+  roomForChords?: boolean;
 };
 
 // A normal space at the end of a text element would lose its width.
@@ -18,7 +26,7 @@ type Props = {
 const keepSpaces = (text: string) => text.replace(/ /g, '\u00A0') || '\u200B';
 
 /** One lyric line with its chords above it. Long lines wrap, and each chord stays on its letter. */
-export function SongLine({ text, chords, fontSize, onChord, tappable }: Props) {
+export function SongLine({ text, chords, fontSize, onChord, tappable, onPlace, roomForChords = false }: Props) {
   const styles = useStyles();
   const hasChords = chords.length > 0;
   // A line with only chords, such as an intro, needs no empty row for the words.
@@ -26,14 +34,35 @@ export function SongLine({ text, chords, fontSize, onChord, tappable }: Props) {
   const words = layoutLine(text, chords);
   // The chord that still sounds at each segment, so that the words after a chord belong to it.
   const sounding = words.flat().reduce<(string | null)[]>((all, { chord }) => [...all, chord ?? all.at(-1) ?? null], []);
+  // Where each segment starts, and which chord it has.
+  const order = chords.map((_, i) => i).sort((a, b) => (chords[a]?.at ?? 0) - (chords[b]?.at ?? 0));
+  const places: Place[] = [];
+  let letter = 0;
+  let chordCount = 0;
+  for (const segment of words.flat()) {
+    places.push({ at: letter, chord: segment.chord === null ? null : (order[chordCount++] ?? null) });
+    letter += countLetters(segment.text);
+  }
   let index = 0;
   return (
     <View style={[styles.line, { paddingRight: fontSize }]}>
       {words.map((word, w) => (
         <View key={w} style={styles.word}>
           {word.map((segment, s) => {
-            const name = sounding[index++];
-            const content = <SongSegment key={s} segment={segment} fontSize={fontSize} showWords={hasWords} />;
+            const name = sounding[index];
+            const place = places[index++];
+            const content = <SongSegment key={s} segment={segment} fontSize={fontSize} showWords={hasWords} roomForChord={roomForChords} />;
+            if (onPlace && place)
+              return (
+                <Pressable
+                  key={s}
+                  style={styles.segment}
+                  accessibilityRole="button"
+                  accessibilityLabel={[segment.chord && `Chord ${segment.chord}`, segment.text.trim()].filter(Boolean).join(', ') || 'Empty line'}
+                  onPress={() => onPlace(place)}>
+                  {content}
+                </Pressable>
+              );
             if (!onChord || !name || !tappable?.has(name)) return content;
             const starts = segment.chord !== null;
             return (
@@ -54,9 +83,9 @@ export function SongLine({ text, chords, fontSize, onChord, tappable }: Props) {
   );
 }
 
-type SegmentProps = { segment: Segment; fontSize: number; showWords: boolean };
+type SegmentProps = { segment: Segment; fontSize: number; showWords: boolean; roomForChord: boolean };
 
-function SongSegment({ segment, fontSize, showWords }: SegmentProps) {
+function SongSegment({ segment, fontSize, showWords, roomForChord }: SegmentProps) {
   const styles = useStyles();
   const chordSize = fontSize * CHORD_SCALE;
   const chordStyle = [styles.chord, { fontSize: chordSize, lineHeight: chordSize * 1.35 }];
@@ -72,6 +101,7 @@ function SongSegment({ segment, fontSize, showWords }: SegmentProps) {
           </View>
         </View>
       )}
+      {segment.chord === null && roomForChord && <View style={{ height: chordSize * 1.35 }} />}
       {showWords && (
         <View style={styles.lyricRow}>
           <Text style={[styles.lyric, { fontSize, lineHeight: fontSize * 1.35 }]}>{keepSpaces(segment.text)}</Text>

@@ -4,7 +4,7 @@ ChordFlow is a private Android app for writing, practising and printing song she
 
 This plan replaces the earlier drafts in [docs/archive/](docs/archive/). Don't build from those. The rules that apply to every phase are in [CLAUDE.md](CLAUDE.md).
 
-**Status:** Phases 1, 2 and 3 are built and work in the browser preview. Still open are their checks on a phone: songs survive closing and reopening the app (Phase 1), export, uninstall, reinstall and import give identical songs (Phase 2), and long accented lines wrap with every chord in place (Phase 3). The three open Phase 0 phone checks are listed under the phases that need them.
+**Status:** Phases 1 to 4 are built and work in the browser preview. Still open are their checks on a phone: songs survive closing and reopening the app (Phase 1), export, uninstall, reinstall and import give identical songs (Phase 2), long accented lines wrap with every chord in place (Phase 3), and entering a full song with the phone's keyboard, then force-closing the app, loses at most the last moment of typing (Phase 4). The three open Phase 0 phone checks are listed under the phases that need them.
 
 ## Scope
 
@@ -95,6 +95,42 @@ type PianoBlock = {
 - A chord after the last letter stays where it is when text is added at the end, so the new words appear under it. If the end of the line is replaced or deleted, that chord stays after the last letter.
 - Chords inside deleted text move to the point of the edit. They are never deleted silently.
 
+**Splitting and joining lines**
+- A line is split at a position. The words before it stay, and the words after it become a new line directly below. Spaces at the cut are removed on both sides.
+- Chords before the cut stay, and the others go with their letter. A chord on a removed space goes to the end of the upper line or to the first letter of the new line, whichever side of the cut it was on.
+- If nothing but spaces follows the cut, all chords stay on the upper line, and the new line is empty.
+- Joining puts a line at the end of the line above it in the same section. One space goes between them if both have words and there is no space there yet. The first line of a section can't be joined.
+- When lines are joined, chords stay on their letters. A chord after the last letter of the upper line goes to the first letter of the joined words. If the lower line has no words, its chords go after the last letter.
+
+**Placing chords**
+- A new or moved chord goes after the chords that are already in the same place.
+- One step left or right moves a chord to the nearest word start on that side. The end of the line counts as the last place. In a line without words, a step swaps the chord with its neighbour.
+
+**Lines and sections**
+- Moving a line up or down swaps it with its neighbour. The first line of a section moves up to the end of the section above, and the last line moves down to the start of the section below.
+- A copy goes directly below the original. Everything in it gets a new ID.
+- A section without a name disappears when its last line is deleted or moved away. A section with a name stays, even when it is empty.
+- Starting a new section at a line moves that line, and those below it, into an unnamed section directly below. At the first line of a section, nothing happens.
+- Joining a section with the one above puts its lines at the end of that section. The name of the upper section is kept, or the lower one's if the upper has none.
+- A change that can't be made, such as moving the first section up, leaves the song as it is.
+
+**Undo**
+- Every change is one step. Typing in the same line or section name, one letter after another, counts as one step until anything else changes.
+- A change that leaves the song as it was is not a step. The last 100 steps are kept. A new change clears what could be redone.
+
+**Chords entered in another key**
+- The editor shows the same key as the viewer. A chord entered there is moved back by the same amount and stored in the song's own key.
+- Without a shift, or with one of a whole octave, it is stored exactly as entered. Otherwise its sharps or flats follow the song's own key, or what the song already uses most, as described under "Transpose". It may therefore come back with its other name, such as F# for Gb, but always with the same pitch.
+- `{ text }` chords are stored as entered.
+
+**Copying chords to another section**
+- Only lines with words take part. The first such line of one section goes with the first of the other, the second with the second, and so on. Lines left over get nothing.
+- A line that already has chords is never changed.
+- If both lines have the same number of syllables, a chord goes to the start of the same syllable. Otherwise it goes to the word start nearest to the same point of the line, and the line is marked for checking.
+- A chord after the last letter stays after the last letter.
+- In a Hungarian song every vowel letter is a syllable. In other songs a group of vowels is one, and a silent `e` at the end of a word doesn't count.
+- The start of a syllable is the consonant before its vowel. In the first syllable of a word, it is the start of the word.
+
 **Chords**
 - Chords are stored in English spelling. Hungarian/German naming (H for B, B for B♭) is a setting for typing and display. English is the default.
 - In Hungarian naming, typing `H7` stores B7, and typing `B` or `Bb` stores Bb.
@@ -184,7 +220,8 @@ type PianoBlock = {
 
 **Open song**
 - Zustand holds the open song and its undo history. Edits use Immer and produce a new document each time, so undo is a list of earlier documents.
-- Autosave runs shortly after each change, and immediately when the app goes to the background.
+- Autosave runs half a second after the last change, at least every 2 seconds during constant typing, and at once when the page is left or the app goes to the background. After a failed save, the page says so, and the next change tries again.
+- The undo history lasts until another song is opened, the song is changed outside the editor, or the app closes.
 
 **Backup file**
 - A backup is one versioned JSON file, sent through the Android share sheet. It holds the date, the app settings, and each song with its updated date and view settings.
@@ -275,14 +312,15 @@ Built on the look in [design/design.md](design/design.md), which replaces the fi
 - Tap a chord, or the words under it, for its diagram: a fretboard with fingers, open and muted strings, or a keyboard with note names
 - Portrait and landscape
 
-The words of a line can be edited from the Edit menu until Phase 4 brings the real editor.
-
 **Done when** long accented lines wrap on the phone with every chord in place, which also answers the first Phase 0 question.
 
 ### Phase 4: Lyrics and chord editor
 
-- Edit, add, delete and reorder lines and sections
-- Tap a position to add a chord. Move, replace or delete existing ones.
+- Three modes, so that a tap always does one thing: Words, Chords and Arrange
+- Words: type in lines and section names, split and join lines, add sections, and paste text with chords into an existing song
+- Chords: tap a word to add a chord. Tap a chord to change, move or delete it. Chords already used in the song are one tap away.
+- Arrange: move, copy and delete lines and sections, split and join sections, and copy the chords of one section to another
+- The editor always shows words, chords and section names, whatever the Display panel hides
 - Undo, redo and autosave
 
 **Done when** you can enter a full song on the phone, and force-closing the app loses at most the last moment of typing.

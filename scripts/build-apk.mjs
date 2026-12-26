@@ -15,6 +15,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFi
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 const project = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const buildDir = process.env.CHORDFLOW_BUILD_DIR ?? 'D:\\cfbuild';
@@ -73,7 +74,17 @@ const lock = readFileSync(join(project, 'package-lock.json'), 'utf8');
 const marker = join(copy, '.installed-lock');
 if (!existsSync(marker) || readFileSync(marker, 'utf8') !== lock) {
   console.log('Installing packages');
-  run('npm', ['ci', '--no-fund', '--no-audit', '--prefer-offline', '--fetch-retries=5']);
+  // Changes only the packages that differ. A clean install would also delete what is already compiled
+  // for the others, and compiling everything again takes half an hour.
+  const options = ['--no-fund', '--no-audit', '--prefer-offline', '--fetch-retries=5'];
+  run('npm', ['install', ...options]);
+  // npm rewrites the lock file when it installed something else than the lock file says.
+  const installed = readFileSync(join(copy, 'package-lock.json'), 'utf8');
+  if (!isDeepStrictEqual(JSON.parse(installed), JSON.parse(lock))) {
+    console.log('The installed packages differ from the lock file, so all of them are installed again');
+    copyFileSync(join(project, 'package-lock.json'), join(copy, 'package-lock.json'));
+    run('npm', ['ci', ...options]);
+  }
   writeFileSync(marker, lock);
 }
 

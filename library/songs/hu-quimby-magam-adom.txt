@@ -1,0 +1,45 @@
+title: Magam adom
+artist: Quimby
+note: Shape: Cmaj7 x22010 or x035453, as written in the source.
+note: The source gives the order of the chords in each line, not their exact place.
+note: The lowest string of the tab is cut off in the source.
+
+[Intro]
+[Dm] [Dsus2] [Dm] [Dsus4]
+
+[Dm]Üdvözlöm érintem nem mutatom
+[Dm]Nem emlékeztetem nem kutatom
+[Dm][Cmaj7]Nem zavarom zavarom csak figyelem
+[F][A7]Belefeledkezem vele utazom
+[Dm][Cmaj]Nem sürgetem nem várom
+[F][A7]Nem bántom nem sajnálom
+[Dm][Cmaj7]Nem sajnáltatom magam magam adom
+[F][A7][Dm]megadom megadom neki megadom magam, neki megadom magam,
+neki megadom magam, neki megadom magam
+[Dm][Cmaj7]Felkavarom felkavarodom
+[F][A7]Megálmodom belelátom
+Megkövetem megkövetelem
+Megszelídítem megbánom
+Meggyújtom eloltom meggyújtom eloltom
+Megoltalmazom elragadom
+Elragadtatom magam magam adom
+Megadom megadom neki megadom magam, neki megadom magam,
+neki megadom magam, neki megadom magam
+neki megadom magam neki megadom magam magam magam,
+neki megadom magam,neki megadom magam
+Nem suttogom elkántálom
+Megkóstolom megkínálom
+Keveredek belehabarodom
+Belefeledkezem vele utazom
+Felismerem feltüzelem
+Megszállom megbabonázom
+Megbabonáztatom magam magam adom
+Megadom megadom neki megadom magam
+
+[Gitár]
+E|--10---10---8---------|------8--------------|-------------------|--------------------|
+H|--------------11-10---|10-11---11-10-8------|---------------8---|9-10-9-10-9-8-------|
+G|----------------------|----------------10-9-|10---10---9-10-----|--------------10-9-:|
+D|----------------------|---------------------|-------------------|--------------------|
+A|----------------------|---------------------|-------------------|--------------------|
+E|----------------------|---------------------|-------------------|--------------

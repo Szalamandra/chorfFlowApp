@@ -5,6 +5,8 @@
 // open:<path>          open a page            click:<text>         click the element with this exact text
 // fill:<label>=<text>  replace a field        wait:<ms>            pause
 // insert:<label>@<n>=<text>  type at position n in a field
+// type:<text>          type where the cursor is
+// key:<name>           press Enter, Backspace, Home, End, ArrowLeft or ArrowRight
 // reload               reload the page        shot:<file>          save a phone-sized screenshot
 // text                 print the page's text  expect:<text>        stop with an error if the text is missing
 //
@@ -148,6 +150,18 @@ try {
       // One letter at a time, the way a person types.
       for (const letter of text) await press(letter, 0, letter);
       await pause(300);
+    },
+    type: async (text) => {
+      const start = performance.now();
+      for (const letter of text) await press(letter, 0, letter);
+      console.log(`typed ${text.length} letters, ${Math.round((performance.now() - start) / text.length)} ms each`);
+      await pause(200);
+    },
+    key: async (name) => {
+      const codes = { Enter: 13, Backspace: 8, Home: 36, End: 35, ArrowLeft: 37, ArrowRight: 39 };
+      if (!codes[name]) throw new Error(`Unknown key "${name}".`);
+      await press(name, codes[name], name === 'Enter' ? '\r' : undefined);
+      await pause(200);
     },
     empty: async () => {},
     upload: async (file) => {

@@ -58,12 +58,12 @@ export type Transposer = {
   midi: (midi: number) => number;
 };
 
+const allChords = (song: SongDoc): Chord[] =>
+  song.sections.flatMap(({ blocks }) => blocks.flatMap((block) => (block.type === 'lyric' ? block.chords.map(({ chord }) => chord) : [])));
+
 /** Shows a song in another key. The song itself never changes. */
 export function createTransposer(song: SongDoc, semitones: number): Transposer {
-  const chords = song.sections.flatMap((section) =>
-    section.blocks.flatMap((block) => (block.type === 'lyric' ? block.chords.map((mark) => mark.chord) : [])),
-  );
-  const accidentals = chooseAccidentals(song.meta.key, semitones, chords);
+  const accidentals = chooseAccidentals(song.meta.key, semitones, allChords(song));
   return {
     key: song.meta.key && transposeKey(song.meta.key, semitones),
     chord: (chord) => transposeChord(chord, semitones, accidentals),
@@ -74,4 +74,9 @@ export function createTransposer(song: SongDoc, semitones: number): Transposer {
       return moved > 127 ? moved - 12 * Math.ceil((moved - 127) / 12) : moved;
     },
   };
+}
+
+/** Turns a chord entered in the key on the screen back into the song's own key. The opposite of `createTransposer`. */
+export function storeChord(song: SongDoc, chord: Chord, semitones: number): Chord {
+  return transposeChord(chord, -semitones, chooseAccidentals(song.meta.key, 0, allChords(song)));
 }

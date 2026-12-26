@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import type { SongViewPrefs } from '@/settings/prefs';
 import type { SongDoc } from '@/song/schema';
 
+import { openSong } from './editor';
 import { getStorage } from './expo-database';
 
 export type LoadedSong =
@@ -12,6 +13,8 @@ export type LoadedSong =
   | { status: 'problem'; problem: string };
 
 async function load(id: string): Promise<LoadedSong> {
+  // The editor may still be saving its last change.
+  await openSong.flush();
   const { songs, prefs } = await getStorage();
   const stored = await songs.load(id);
   if (stored.status === 'ok') return { status: 'ok', song: stored.song, view: await prefs.loadSongView(id) };
