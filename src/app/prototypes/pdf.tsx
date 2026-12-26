@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text } from 'react-native';
 
 import { pageDimensions, songHtml, type PageSetup } from '@/prototypes/song-html';
+import { shownShift } from '@/song/view';
 import { getStorage } from '@/storage/expo-database';
 import { themed } from '@/theme';
 
@@ -31,7 +32,7 @@ async function createPdf(id: string, page: PageSetup) {
   const stored = await songs.load(id);
   if (stored.status !== 'ok') throw new Error('The song could not be read.');
   const { song } = stored;
-  const { transpose } = await prefs.loadSongView(id);
+  const transpose = shownShift(song.meta.capo, await prefs.loadSongView(id));
   const { chordNaming: naming } = await prefs.loadApp();
   const html = songHtml({
     song: { ...song, sections: Array.from({ length: 6 }, () => song.sections).flat() },
@@ -77,7 +78,7 @@ export default function PdfPrototype() {
 
 const useStyles = themed((c) => ({
   screen: { padding: 16, gap: 12 },
-  button: { minHeight: 52, borderRadius: 12, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 52, borderRadius: 12, backgroundColor: c.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   buttonText: { color: c.text, fontSize: 16, fontWeight: '600' },
-  message: { color: c.muted, fontSize: 14 },
+  message: { color: c.textSecondary, fontSize: 14 },
 }));

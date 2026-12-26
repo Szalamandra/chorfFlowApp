@@ -2,7 +2,7 @@
 
 A private, offline Android app for song sheets, practice and PDF export. Built with Expo and TypeScript.
 
-Read [PLAN.md](PLAN.md) before starting work. It defines the song model, the phases and what is out of scope. The files in `docs/archive/` are superseded, so don't build from them.
+Read [PLAN.md](PLAN.md) before starting work. It defines the song model, the phases and what is out of scope. [design/design.md](design/design.md) and its mockups define the look; where `PLAN.md` says something else, `PLAN.md` wins. The files in `docs/archive/` are superseded, so don't build from them.
 
 ## Rules
 

@@ -4,9 +4,6 @@ import { useSettings } from '@/settings/settings-context';
 
 import { dark, light, type Colors } from './colors';
 
-/** The typeface for song titles, page titles and lyrics on paper. Loaded in the root layout. */
-export const TITLE_FONT = 'Literata_600SemiBold';
-
 export function useColors(): Colors {
   const { theme } = useSettings().settings;
   const phone = useColorScheme();

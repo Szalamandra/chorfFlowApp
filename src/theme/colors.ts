@@ -1,49 +1,67 @@
-// The only place with colour values. Screens use the names.
+// The colours of the "Stage Light" look. The only place with colour values: screens use the names.
+// They come from design/design.md, which leaves a few light ones open.
 export type Colors = {
   background: string;
-  header: string;
-  /** Buttons, fields and other raised parts. */
+  /** Cards and panels. */
   surface: string;
-  line: string;
+  /** Buttons, fields and other parts that stand on a card. */
+  surfaceRaised: string;
+  border: string;
   text: string;
-  muted: string;
-  /** Musical information (chords and keys), and the one main action on a screen. */
+  textSecondary: string;
+  /** The gold for filled areas, such as the main button. Too bright for text on the light theme. */
   accent: string;
+  accentPressed: string;
+  /** The gold for text and thin lines: chords, keys, links and chosen options. */
+  accentText: string;
   onAccent: string;
-  warning: string;
-  danger: string;
-  /** The hyphen line inside words that chords pull apart. */
-  gap: string;
-  /** Darkens the page behind a sheet. */
+  success: string;
+  error: string;
+  /** The soft light around the main button. */
+  glow: string;
+  /** Darkens the page behind a panel. */
   shade: string;
 };
 
 export const dark: Colors = {
-  background: '#141311',
-  header: '#1B1A18',
-  surface: '#24221F',
-  line: '#38352F',
-  text: '#F3EEE3',
-  muted: '#B8B0A1',
-  accent: '#7FB5AC',
-  onAccent: '#141311',
-  warning: '#D9B36C',
-  danger: '#E8998B',
-  gap: '#8D8678',
-  shade: 'rgba(0, 0, 0, 0.6)',
+  background: '#111110',
+  surface: '#1C1B18',
+  surfaceRaised: '#26241F',
+  border: '#3A372F',
+  text: '#F2EBDD',
+  textSecondary: '#A8A294',
+  accent: '#E9A93A',
+  accentPressed: '#C98A1F',
+  accentText: '#E9A93A',
+  onAccent: '#111110',
+  success: '#7FB069',
+  error: '#D9644A',
+  glow: 'rgba(233, 169, 58, 0.28)',
+  shade: 'rgba(0, 0, 0, 0.65)',
 };
 
 export const light: Colors = {
-  background: '#F4F6F4',
-  header: '#EAEEEB',
-  surface: '#E0E6E2',
-  line: '#C6CFCA',
-  text: '#1D2321',
-  muted: '#505A56',
-  accent: '#1C6158',
-  onAccent: '#FFFFFF',
-  warning: '#74500E',
-  danger: '#9C2F22',
-  gap: '#7A8580',
-  shade: 'rgba(20, 28, 25, 0.45)',
+  background: '#F6F1E7',
+  surface: '#EFE8DA',
+  surfaceRaised: '#FFFDF8',
+  border: '#D9D0BE',
+  text: '#1B1A17',
+  textSecondary: '#6B655A',
+  accent: '#E9A93A',
+  accentPressed: '#C98A1F',
+  accentText: '#8F5E12',
+  onAccent: '#111110',
+  success: '#4A6B34',
+  error: '#A8391F',
+  glow: 'rgba(143, 94, 18, 0.18)',
+  shade: 'rgba(27, 26, 23, 0.5)',
 };
+
+/** The instrument drawings look the same on both themes. */
+export const instrumentColors = {
+  fretboard: '#3B2A1E',
+  ivory: '#F2EBDD',
+  ebony: '#111110',
+  gold: '#E9A93A',
+  onGold: '#111110',
+} as const;

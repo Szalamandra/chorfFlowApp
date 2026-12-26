@@ -39,9 +39,9 @@ export function ChoiceRow<Value extends string | number>({ label, hideLabel = fa
 const useStyles = themed((c) => ({
   group: { gap: 8 },
   label: { color: c.text, fontSize: 16, fontWeight: '600' },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 4, borderRadius: 14, backgroundColor: c.surface, alignSelf: 'flex-start' },
-  option: { minWidth: 48, minHeight: 48, paddingHorizontal: 14, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  chosen: { backgroundColor: c.text },
+  row: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, alignSelf: 'flex-start' },
+  option: { minWidth: 48, minHeight: 48, paddingHorizontal: 13, borderRadius: 13, borderWidth: 1, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  chosen: { backgroundColor: c.surfaceRaised, borderColor: c.accentText },
   optionLabel: { color: c.text, fontSize: 16 },
-  chosenLabel: { color: c.background, fontWeight: '600' },
+  chosenLabel: { color: c.accentText, fontWeight: '600' },
 }));

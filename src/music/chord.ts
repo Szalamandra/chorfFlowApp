@@ -16,7 +16,8 @@ function readNote(letter: string, sign: string, naming: ChordNaming): string | n
   return letter + accidental;
 }
 
-function writeNote(note: string, naming: ChordNaming): string {
+/** Writes a single note, such as "Bb", in the chosen naming. */
+export function formatNote(note: string, naming: ChordNaming): string {
   if (naming === 'english' || !note.startsWith('B')) return note;
   return note === 'Bb' ? 'B' : `H${note.slice(1)}`;
 }
@@ -37,13 +38,13 @@ export function parseChord(input: string, naming: ChordNaming = 'english'): Chor
 
 export function formatChord(chord: Chord, naming: ChordNaming = 'english'): string {
   if ('text' in chord) return chord.text;
-  const bass = chord.bass ? `/${writeNote(chord.bass, naming)}` : '';
-  return writeNote(chord.root, naming) + chord.suffix + bass;
+  const bass = chord.bass ? `/${formatNote(chord.bass, naming)}` : '';
+  return formatNote(chord.root, naming) + chord.suffix + bass;
 }
 
 /** Writes a key such as "Bm" or "Bb" in the chosen naming. */
 export function formatKey(key: string, naming: ChordNaming = 'english'): string {
-  return key.endsWith('m') ? `${writeNote(key.slice(0, -1), naming)}m` : writeNote(key, naming);
+  return key.endsWith('m') ? `${formatNote(key.slice(0, -1), naming)}m` : formatNote(key, naming);
 }
 
 const KEY = /^([A-Ha-h])([#♯b♭]?)\s*(m|min|minor|moll|maj|major|dur|dúr)?$/u;

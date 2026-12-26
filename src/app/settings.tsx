@@ -58,8 +58,8 @@ export default function SettingsScreen() {
 }
 
 const useStyles = themed((c) => ({
-  page: { padding: 20, paddingBottom: 64, gap: 32, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  page: { padding: 16, paddingBottom: 64, gap: 32, width: '100%', maxWidth: 720, alignSelf: 'center' },
   group: { gap: 8 },
   heading: { color: c.text, fontSize: 16, fontWeight: '600' },
-  link: { color: c.accent, fontSize: 16, paddingVertical: 14, textDecorationLine: 'underline' },
+  link: { color: c.accentText, fontSize: 16, paddingVertical: 14, textDecorationLine: 'underline' },
 }));

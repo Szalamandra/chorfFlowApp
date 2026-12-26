@@ -1,50 +1,75 @@
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { CHORD_SCALE, estimateWidth, layoutLine, type PlacedChord, type Segment } from '@/music/layout';
 import { themed } from '@/theme';
 
-type Props = { text: string; chords: readonly PlacedChord[]; fontSize: number };
+type Props = {
+  text: string;
+  chords: readonly PlacedChord[];
+  fontSize: number;
+  /** Called with the name of a chord when it, or the words under it, are tapped. */
+  onChord?: (name: string) => void;
+  /** The names that can be tapped. Marks such as "N.C." are left out. */
+  tappable?: { has: (name: string) => boolean };
+};
 
 // A normal space at the end of a text element would lose its width.
 // Empty text would have no height, so a chord without a letter would sit too low.
 const keepSpaces = (text: string) => text.replace(/ /g, '\u00A0') || '\u200B';
 
 /** One lyric line with its chords above it. Long lines wrap, and each chord stays on its letter. */
-export function SongLine({ text, chords, fontSize }: Props) {
+export function SongLine({ text, chords, fontSize, onChord, tappable }: Props) {
   const styles = useStyles();
   const hasChords = chords.length > 0;
   // A line with only chords, such as an intro, needs no empty row for the words.
   const hasWords = text.trim() !== '' || !hasChords;
+  const words = layoutLine(text, chords);
+  // The chord that still sounds at each segment, so that the words after a chord belong to it.
+  const sounding = words.flat().reduce<(string | null)[]>((all, { chord }) => [...all, chord ?? all.at(-1) ?? null], []);
+  let index = 0;
   return (
     <View style={[styles.line, { paddingRight: fontSize }]}>
-      {layoutLine(text, chords).map((word, w) => (
+      {words.map((word, w) => (
         <View key={w} style={styles.word}>
-          {word.map((segment, s) => (
-            <SongSegment key={s} segment={segment} fontSize={fontSize} showChord={hasChords} showWords={hasWords} />
-          ))}
+          {word.map((segment, s) => {
+            const name = sounding[index++];
+            const content = <SongSegment key={s} segment={segment} fontSize={fontSize} showWords={hasWords} />;
+            if (!onChord || !name || !tappable?.has(name)) return content;
+            const starts = segment.chord !== null;
+            return (
+              <Pressable
+                key={s}
+                style={styles.segment}
+                accessible={starts}
+                accessibilityRole={starts ? 'button' : undefined}
+                accessibilityLabel={starts ? `Chord ${name}, ${segment.text.trim() || 'no word'}` : undefined}
+                onPress={() => onChord(name)}>
+                {content}
+              </Pressable>
+            );
+          })}
         </View>
       ))}
     </View>
   );
 }
 
-type SegmentProps = { segment: Segment; fontSize: number; showChord: boolean; showWords: boolean };
+type SegmentProps = { segment: Segment; fontSize: number; showWords: boolean };
 
-function SongSegment({ segment, fontSize, showChord, showWords }: SegmentProps) {
+function SongSegment({ segment, fontSize, showWords }: SegmentProps) {
   const styles = useStyles();
   const chordSize = fontSize * CHORD_SCALE;
   const chordStyle = [styles.chord, { fontSize: chordSize, lineHeight: chordSize * 1.35 }];
   return (
-    <View>
-      {showChord && (
+    <View style={styles.segment}>
+      {/* Segments line up at the bottom, so a wrapped row without any chord takes no empty space for them. */}
+      {segment.chord !== null && (
         <View style={{ height: chordSize * 1.35 }}>
-          {segment.chord !== null && (
-            // An overhanging chord is taken out of the layout, so it doesn't push the next letters away.
-            <View
-              style={segment.overhang && { position: 'absolute', width: estimateWidth(segment.chord) * chordSize * 1.5 + chordSize }}>
-              <Text numberOfLines={1} style={chordStyle}>{`${segment.chord}\u00A0`}</Text>
-            </View>
-          )}
+          {/* An overhanging chord is taken out of the layout, so it doesn't push the next letters away. */}
+          <View
+            style={segment.overhang && { position: 'absolute', width: estimateWidth(segment.chord) * chordSize * 1.5 + chordSize }}>
+            <Text numberOfLines={1} style={chordStyle}>{`${segment.chord}\u00A0`}</Text>
+          </View>
         </View>
       )}
       {showWords && (
@@ -66,10 +91,12 @@ const useStyles = themed((c) => ({
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
   // A word wider than the screen may break between its own segments.
   word: { flexDirection: 'row', flexWrap: 'wrap', maxWidth: '100%', alignItems: 'flex-end' },
+  // A piece of a word that is wider than the screen on its own breaks anywhere.
+  segment: { maxWidth: '100%' },
   lyricRow: { flexDirection: 'row', alignItems: 'center' },
   gap: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', overflow: 'hidden' },
   // Positioned on its own, so the line never takes up space itself.
-  hyphen: { position: 'absolute', left: 1, right: 1, backgroundColor: c.gap },
-  chord: { color: c.accent, fontWeight: '700' },
-  lyric: { color: c.text },
+  hyphen: { position: 'absolute', left: 1, right: 1, backgroundColor: c.textSecondary },
+  chord: { color: c.accentText, fontWeight: '600' },
+  lyric: { color: c.text, flexShrink: 1, minWidth: 0 },
 }));

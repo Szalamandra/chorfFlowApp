@@ -12,11 +12,13 @@
 // download:<folder>    save the page's downloads in this folder
 // empty                forget all browser data first, like a new phone. Only useful as the first step.
 // theme:<dark|light>   pretend that the phone uses this theme
+// size:<w>x<h>         change the window, such as 915x412 for a phone on its side (starts as 412x915)
 //
 // In the text of fill:, \n starts a new line.
 //
 // Start the preview first with "npm run web". Browser data is kept between runs in a temporary
-// profile, so a second run shows whether something was really saved.
+// profile, so a second run shows whether something was really saved. Runs at the same time need a
+// profile each: set PREVIEW_PROFILE to a short name.
 import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
@@ -24,7 +26,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const base = process.env.PREVIEW_URL ?? 'http://localhost:8081';
-const profile = join(tmpdir(), 'chordflow-preview');
+const profile = join(tmpdir(), `chordflow-preview${process.env.PREVIEW_PROFILE ? `-${process.env.PREVIEW_PROFILE.replace(/\W/g, '')}` : ''}`);
 const browser = [
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
@@ -92,7 +94,8 @@ try {
   await send('Runtime.enable');
   // Without this, a click that asks for a file would open a real window.
   await send('Page.setInterceptFileChooserDialog', { enabled: true });
-  await send('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 1.5, mobile: false });
+  const resize = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1.5, mobile: false });
+  await resize(412, 915);
 
   const centre = (find) =>
     until('the element', () =>
@@ -107,6 +110,12 @@ try {
     for (const type of ['mousePressed', 'mouseReleased'])
       await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
     await pause(300);
+  };
+
+  // Real key presses, because a page isn't told when a script moves the cursor.
+  const press = async (key, windowsVirtualKeyCode, text) => {
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key, windowsVirtualKeyCode, text });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key, windowsVirtualKeyCode });
   };
 
   const actions = {
@@ -134,10 +143,10 @@ try {
       const [, label, position, text] = argument.match(/^(.*?)@(\d+)=([\s\S]*)$/);
       const field = `document.querySelector('[aria-label=' + ${JSON.stringify(JSON.stringify(label))} + ']')`;
       await click(await centre(field));
-      await evaluate(`${field}.setSelectionRange(${position}, ${position})`);
-      await pause(100);
+      await press('Home', 36);
+      for (let i = 0; i < Number(position); i++) await press('ArrowRight', 39);
       // One letter at a time, the way a person types.
-      for (const letter of text) await send('Input.insertText', { text: letter });
+      for (const letter of text) await press(letter, 0, letter);
       await pause(300);
     },
     empty: async () => {},
@@ -148,6 +157,10 @@ try {
     },
     download: (folder) => send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: resolve(folder) }),
     theme: (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] }),
+    size: async (value) => {
+      await resize(...value.split('x').map(Number));
+      await pause(300);
+    },
     wait: (ms) => pause(Number(ms)),
     shot: async (file) => {
       const { data } = await send('Page.captureScreenshot', { format: 'png' });

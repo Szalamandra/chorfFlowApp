@@ -157,8 +157,8 @@ const useStyles = themed((c) => ({
   pasted: { gap: 10 },
   hint: { gap: 8 },
   heading: { color: c.text, fontSize: 16, fontWeight: '600', marginTop: 8 },
-  sheet: { gap: 20, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: c.line },
+  sheet: { gap: 20, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
   section: { gap: 4 },
-  label: { color: c.muted, fontSize: 15, fontWeight: '700', paddingVertical: 6 },
+  label: { color: c.textSecondary, fontSize: 15, fontWeight: '700', paddingVertical: 6 },
   line: { paddingVertical: 3 },
 }));

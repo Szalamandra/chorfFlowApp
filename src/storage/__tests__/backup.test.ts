@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { readBackup, type Backup } from '@/backup/format';
 import { backupReminder } from '@/backup/reminder';
+import { DEFAULT_VIEW, type SongViewPrefs } from '@/settings/prefs';
 import { instrumentalSample, lyricsSample } from '@/song/samples';
 import type { SongDoc } from '@/song/schema';
 
@@ -38,7 +39,7 @@ async function setUp({ sqlite = new DatabaseSync(':memory:'), failOn = () => fal
 }
 
 const retitled = (song: SongDoc, title: string): SongDoc => ({ ...song, meta: { ...song.meta, title } });
-const VIEW = { transpose: -3, fontSize: 34 };
+const VIEW: SongViewPrefs = { ...DEFAULT_VIEW, transpose: -3, fontSize: 34, layers: { ...DEFAULT_VIEW.layers, chords: false } };
 
 function parsed(text: string): Backup {
   const result = readBackup(text);

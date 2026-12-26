@@ -57,6 +57,6 @@ export function FormPage({ save, onSave, problem, unsaved, children }: Props) {
 
 const useStyles = themed((c) => ({
   page: { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  fields: { padding: 20, paddingBottom: 40, gap: 22 },
-  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8, borderTopWidth: 1, borderTopColor: c.line },
+  fields: { padding: 16, paddingBottom: 40, gap: 22 },
+  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8, borderTopWidth: 1, borderTopColor: c.border },
 }));

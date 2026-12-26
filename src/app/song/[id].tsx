@@ -1,29 +1,45 @@
-// The song page until Phase 3 brings the real viewer: key, text size, and editing the words of a line.
-import { Link, Stack, useLocalSearchParams } from 'expo-router';
+// The viewer. Editing the words of a line stays here until Phase 4 brings the real editor.
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { ChoiceRow } from '@/components/choice-row';
+import { ChordSheet } from '@/components/chord-sheet';
+import { DisplaySheet } from '@/components/display-sheet';
 import { Note } from '@/components/note';
-import { SongLine } from '@/components/song-line';
-import { formatChord, formatKey } from '@/music/chord';
+import { Sheet } from '@/components/sheet';
+import { SongView } from '@/components/song-view';
+import { formatKey } from '@/music/chord';
 import { cursorAfterEdit, editLineText } from '@/music/edit-line';
 import { createTransposer, formatTones } from '@/music/transpose';
 import type { SongViewPrefs } from '@/settings/prefs';
 import { useSettings } from '@/settings/settings-context';
-import type { LyricLine, SongDoc } from '@/song/schema';
+import type { Chord, LyricLine, SongDoc } from '@/song/schema';
+import { shownShift, viewOf, withView, type ViewName } from '@/song/view';
 import { getStorage } from '@/storage/expo-database';
 import { useSong } from '@/storage/use-song';
-import { themed, TITLE_FONT } from '@/theme';
+import { themed } from '@/theme';
 
-const SIZES = [14, 16, 18, 20, 23, 26, 30, 34, 39, 44];
-const isWebLink = (link: string) => /^https?:\/\//i.test(link);
+const KEY_STEPS = [
+  { label: '−1', hint: 'A whole tone lower', semitones: -2 },
+  { label: '−½', hint: 'Half a tone lower', semitones: -1 },
+  { label: '+½', hint: 'Half a tone higher', semitones: 1 },
+  { label: '+1', hint: 'A whole tone higher', semitones: 2 },
+];
+
+type Open = { panel: 'display' } | { panel: 'edit' } | { panel: 'chord'; chord: Chord } | null;
 
 export default function SongScreen() {
   const styles = useStyles();
+  const router = useRouter();
+  const { bottom, left, right } = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { chordNaming: naming } = useSettings().settings;
   const [state, setState] = useSong(id);
+  const [open, setOpen] = useState<Open>(null);
+  const [editing, setEditing] = useState(false);
   const [lineId, setLineId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const selectionEnd = useRef<number | null>(null);
@@ -38,7 +54,8 @@ export default function SongScreen() {
   }
 
   const { song, view } = state;
-  const { transpose, fontSize } = view;
+  const { transpose, instrument, layers } = view;
+  const { capo } = song.meta;
   const failed = (error: unknown) => setProblem(`Not saved: ${error instanceof Error ? error.message : String(error)}`);
   const changeSong = (next: SongDoc) => {
     setState({ ...state, song: next });
@@ -48,22 +65,11 @@ export default function SongScreen() {
     setState({ ...state, view: next });
     getStorage().then(({ prefs }) => prefs.saveSongView(id, next)).then(() => setProblem(null), failed);
   };
-  const moveKey = (semitones: number) => {
-    if (Math.abs(transpose + semitones) <= 11) changeView({ ...view, transpose: transpose + semitones });
-  };
-  const larger = SIZES.find((size) => size > fontSize);
-  const smaller = SIZES.findLast((size) => size < fontSize);
 
-  const shown = createTransposer(song, transpose);
-  const { artist, bpm, timeSignature, capo, links, notes } = song.meta;
+  const shown = createTransposer(song, shownShift(capo, view));
+  const heading = [shown.key && `Key ${formatKey(shown.key, naming)}`, (transpose !== 0 || !shown.key) && formatTones(transpose)].filter(Boolean).join(', ');
+
   const line = song.sections.flatMap((s) => s.blocks).find((b): b is LyricLine => b.type === 'lyric' && b.id === lineId);
-  const facts = [
-    shown.key && `Key ${formatKey(shown.key, naming)}`,
-    bpm && `${bpm} BPM`,
-    `${timeSignature.beats}/${timeSignature.unit}`,
-    capo > 0 && `capo ${capo}`,
-  ].filter(Boolean);
-
   const changeLine = (text: string) => {
     if (!line) return;
     const cursor = selectionEnd.current === null ? undefined : cursorAfterEdit(line.text, text, selectionEnd.current);
@@ -73,99 +79,143 @@ export default function SongScreen() {
       sections: song.sections.map((s) => ({ ...s, blocks: s.blocks.map((b) => (b.id === edited.id ? edited : b)) })),
     });
   };
+  const stopEditing = () => {
+    setEditing(false);
+    setLineId(null);
+  };
 
   return (
-    <View style={styles.page}>
-      <Stack.Screen options={{ title: '' }} />
-      <View style={styles.tools}>
-        <Button label="−1" hint="A whole tone lower" onPress={() => moveKey(-2)} />
-        <Button label="−½" hint="Half a tone lower" onPress={() => moveKey(-1)} />
-        <Text style={styles.value}>{formatTones(transpose)}</Text>
-        <Button label="+½" hint="Half a tone higher" onPress={() => moveKey(1)} />
-        <Button label="+1" hint="A whole tone higher" onPress={() => moveKey(2)} />
-      </View>
+    <View style={[styles.page, { paddingLeft: 16 + left, paddingRight: 16 + right }]}>
+      <Stack.Screen
+        options={{
+          title: editing ? 'Edit words' : heading,
+          headerRight: () => (
+            <Pressable accessibilityRole="button" style={styles.headerButton} onPress={() => (editing ? stopEditing() : setOpen({ panel: 'edit' }))}>
+              <Text style={styles.headerLabel}>{editing ? 'Done' : 'Edit'}</Text>
+            </Pressable>
+          ),
+        }}
+      />
       {problem && <Note kind="danger">{problem}</Note>}
-      {line && (
-        <TextInput
-          key={line.id}
-          accessibilityLabel="Lyrics"
-          style={styles.input}
-          value={line.text}
-          onChangeText={changeLine}
-          onSelectionChange={(event) => {
-            selectionEnd.current = event.nativeEvent.selection.end;
-          }}
-        />
+      {editing ? (
+        line ? (
+          <TextInput
+            key={line.id}
+            accessibilityLabel="Lyrics"
+            style={styles.input}
+            value={line.text}
+            onChangeText={changeLine}
+            onSelectionChange={(event) => {
+              selectionEnd.current = event.nativeEvent.selection.end;
+            }}
+          />
+        ) : (
+          <Note>Tap a line to edit its words. Changes are saved as you type.</Note>
+        )
+      ) : (
+        <View style={styles.tools}>
+          <ChoiceRow
+            label="Instrument"
+            hideLabel
+            value={instrument}
+            onChange={(next) => changeView({ ...view, instrument: next })}
+            options={[
+              { value: 'guitar', label: 'Guitar' },
+              { value: 'piano', label: 'Piano' },
+            ]}
+          />
+          <View style={styles.keys}>
+            {KEY_STEPS.map(({ label, hint, semitones }) => (
+              <Button
+                key={label}
+                small
+                label={label}
+                hint={hint}
+                disabled={Math.abs(transpose + semitones) > 11}
+                onPress={() => changeView({ ...view, transpose: transpose + semitones })}
+              />
+            ))}
+          </View>
+          <ChoiceRow<ViewName | 'custom'>
+            label="View"
+            hideLabel
+            value={viewOf(layers) ?? 'custom'}
+            onChange={(next) => next !== 'custom' && changeView({ ...view, layers: withView(layers, next) })}
+            options={[
+              { value: 'lyrics', label: 'Lyrics' },
+              { value: 'chords', label: 'Chords' },
+              { value: 'diagrams', label: 'Diagrams' },
+            ]}
+          />
+          <Button small label="Display" onPress={() => setOpen({ panel: 'display' })} />
+        </View>
       )}
 
-      <ScrollView contentContainerStyle={styles.song} keyboardShouldPersistTaps="handled">
-        <View style={styles.head}>
-          <Text style={styles.title}>{song.meta.title}</Text>
-          {artist && <Text style={styles.artist}>{artist}</Text>}
-          <Note>{facts.join(', ')}</Note>
-        </View>
-        {song.sections.map((section) => (
-          <View key={section.id} style={styles.section}>
-            {section.label !== '' && <Text style={styles.label}>{section.label}</Text>}
-            {section.blocks.map(
-              (block) =>
-                block.type === 'lyric' && (
-                  <Pressable
-                    key={block.id}
-                    onPress={() => {
-                      selectionEnd.current = null;
-                      setLineId(block.id === lineId ? null : block.id);
-                    }}
-                    style={block.id === lineId && styles.selected}>
-                    <SongLine
-                      text={block.text}
-                      chords={block.chords.map((c) => ({ at: c.at, name: formatChord(shown.chord(c.chord), naming) }))}
-                      fontSize={fontSize}
-                    />
-                  </Pressable>
-                ),
-            )}
-          </View>
-        ))}
-        <Note>{song.sections.length > 0 ? 'Tap a line to edit its words.' : 'This song has no words yet.'}</Note>
-        {(notes !== '' || links.length > 0) && (
-          <View style={styles.section}>
-            <Text style={styles.label}>Notes and links</Text>
-            {notes !== '' && <Text style={styles.notes}>{notes}</Text>}
-            {links.map((link, i) =>
-              isWebLink(link) ? (
-                <Text key={i} accessibilityRole="link" style={styles.link} onPress={() => Linking.openURL(link).catch(() => setProblem(`This link could not be opened: ${link}`))}>
-                  {link}
-                </Text>
-              ) : (
-                <Text key={i} style={styles.notes} selectable>{link}</Text>
-              ),
-            )}
-          </View>
-        )}
-        <View style={styles.tools}>
-          <Button label="A−" hint="Smaller text" disabled={!smaller} onPress={() => smaller && changeView({ ...view, fontSize: smaller })} />
-          <Button label="A+" hint="Larger text" disabled={!larger} onPress={() => larger && changeView({ ...view, fontSize: larger })} />
-          <Link href={{ pathname: '/details/[id]', params: { id } }} style={styles.link}>Edit details</Link>
-          <Link href={{ pathname: '/prototypes/pdf', params: { id } }} style={styles.link}>PDF view</Link>
-        </View>
+      <ScrollView contentContainerStyle={{ paddingTop: 12, paddingBottom: 48 + bottom }} keyboardShouldPersistTaps="handled">
+        <SongView
+          song={song}
+          // The words can only be edited where they are visible.
+          view={editing ? { ...view, layers: withView(layers, 'chords') } : view}
+          naming={naming}
+          onChord={(chord) => setOpen({ panel: 'chord', chord })}
+          onLine={
+            editing
+              ? (tapped) => {
+                  selectionEnd.current = null;
+                  setLineId(tapped.id === lineId ? null : tapped.id);
+                }
+              : undefined
+          }
+          chosenLine={lineId}
+        />
       </ScrollView>
+
+      {open?.panel === 'display' && <DisplaySheet view={view} onChange={changeView} onClose={() => setOpen(null)} />}
+      {open?.panel === 'chord' && (
+        <ChordSheet
+          chord={shown.chord(open.chord)}
+          naming={naming}
+          instrument={instrument}
+          capo={capo}
+          onInstrument={(next) => changeView({ ...view, instrument: next })}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open?.panel === 'edit' && (
+        <Sheet title="Edit" onClose={() => setOpen(null)}>
+          <Button
+            label="Edit words"
+            onPress={() => {
+              setOpen(null);
+              setEditing(true);
+            }}
+          />
+          <Button
+            label="Edit details"
+            onPress={() => {
+              setOpen(null);
+              router.push({ pathname: '/details/[id]', params: { id } });
+            }}
+          />
+          <Button
+            label="PDF view"
+            onPress={() => {
+              setOpen(null);
+              router.push({ pathname: '/prototypes/pdf', params: { id } });
+            }}
+          />
+        </Sheet>
+      )}
     </View>
   );
 }
 
 const useStyles = themed((c) => ({
-  page: { flex: 1, padding: 16, paddingBottom: 0, gap: 8, width: '100%', maxWidth: 960, alignSelf: 'center' },
+  page: { flex: 1, padding: 16, paddingTop: 8, paddingBottom: 0, gap: 8, width: '100%', maxWidth: 960, alignSelf: 'center' },
+  // Two rows on a phone held upright, one row in landscape.
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-  value: { color: c.text, fontSize: 16, minWidth: 88, flexShrink: 1, textAlign: 'center' },
-  input: { minHeight: 52, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: c.accent, color: c.text, fontSize: 18 },
-  song: { paddingTop: 12, paddingBottom: 64, gap: 24 },
-  head: { gap: 4 },
-  title: { color: c.text, fontSize: 28, lineHeight: 36, fontFamily: TITLE_FONT },
-  artist: { color: c.text, fontSize: 17 },
-  section: { gap: 8 },
-  label: { color: c.muted, fontSize: 15, fontWeight: '700' },
-  selected: { backgroundColor: c.surface, borderRadius: 8 },
-  notes: { color: c.text, fontSize: 16, lineHeight: 24 },
-  link: { color: c.accent, fontSize: 16, paddingVertical: 14, paddingHorizontal: 4, textDecorationLine: 'underline' },
+  keys: { flexDirection: 'row', gap: 4 },
+  input: { minHeight: 52, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: c.accentText, backgroundColor: c.surface, color: c.text, fontSize: 18 },
+  headerButton: { minHeight: 48, paddingHorizontal: 16, justifyContent: 'center' },
+  headerLabel: { color: c.accentText, fontSize: 16, fontWeight: '600' },
 }));

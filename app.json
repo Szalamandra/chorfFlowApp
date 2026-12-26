@@ -12,12 +12,25 @@
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.szalamandra.chordflow",
-      "versionCode": 2,
-      "allowBackup": false
+      "versionCode": 3,
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon-foreground.png",
+        "monochromeImage": "./assets/icon-monochrome.png",
+        "backgroundColor": "#1C1B18"
+      }
     },
     "plugins": [
       "expo-router",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 180,
+          "backgroundColor": "#111110"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
@@ -25,7 +38,9 @@
     },
     "web": {
       "bundler": "metro",
-      "output": "single"
-    }
+      "output": "single",
+      "favicon": "./assets/logo.png"
+    },
+    "icon": "./assets/icon.png"
   }
 }

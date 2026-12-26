@@ -1,6 +1,6 @@
 import { Pressable, Text } from 'react-native';
 
-import { themed } from '@/theme';
+import { themed, useColors } from '@/theme';
 
 type Props = {
   label: string;
@@ -8,28 +8,43 @@ type Props = {
   hint?: string;
   kind?: 'plain' | 'main' | 'danger';
   disabled?: boolean;
+  /** Narrower, for a row of several short buttons. */
+  small?: boolean;
   onPress: () => void;
 };
 
-export function Button({ label, hint, kind = 'plain', disabled = false, onPress }: Props) {
+export function Button({ label, hint, kind = 'plain', disabled = false, small = false, onPress }: Props) {
   const styles = useStyles();
+  const { glow } = useColors();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={hint}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, kind === 'main' && styles.main, (pressed || disabled) && styles.faded]}>
+      style={({ pressed }) => [
+        styles.button,
+        styles[kind],
+        kind === 'main' && !disabled && { boxShadow: `0 0 20px ${glow}` },
+        small && styles.small,
+        pressed && (kind === 'main' ? styles.mainPressed : styles.pressed),
+        disabled && styles.disabled,
+      ]}>
       <Text style={[styles.label, kind === 'main' && styles.mainLabel, kind === 'danger' && styles.dangerLabel]}>{label}</Text>
     </Pressable>
   );
 }
 
 const useStyles = themed((c) => ({
-  button: { minWidth: 52, minHeight: 52, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface },
-  main: { backgroundColor: c.accent },
-  faded: { opacity: 0.55 },
+  button: { minWidth: 52, minHeight: 52, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  small: { minWidth: 48, minHeight: 48, paddingHorizontal: 6 },
+  plain: { backgroundColor: c.surfaceRaised, borderColor: c.border },
+  main: { backgroundColor: c.accent, borderColor: c.accent },
+  danger: { backgroundColor: c.background, borderColor: c.error },
+  pressed: { backgroundColor: c.border },
+  mainPressed: { backgroundColor: c.accentPressed, borderColor: c.accentPressed },
+  disabled: { opacity: 0.5 },
   label: { color: c.text, fontSize: 16, fontWeight: '600', textAlign: 'center' },
   mainLabel: { color: c.onAccent },
-  dangerLabel: { color: c.danger },
+  dangerLabel: { color: c.error },
 }));

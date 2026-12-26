@@ -4,7 +4,7 @@ ChordFlow is a private Android app for writing, practising and printing song she
 
 This plan replaces the earlier drafts in [docs/archive/](docs/archive/). Don't build from those. The rules that apply to every phase are in [CLAUDE.md](CLAUDE.md).
 
-**Status:** Phases 1 and 2 are built and work in the browser preview. Still open are their checks on a phone: songs survive closing and reopening the app (Phase 1), and export, uninstall, reinstall and import give identical songs (Phase 2). The three open Phase 0 phone checks are listed under the phases that need them.
+**Status:** Phases 1, 2 and 3 are built and work in the browser preview. Still open are their checks on a phone: songs survive closing and reopening the app (Phase 1), export, uninstall, reinstall and import give identical songs (Phase 2), and long accented lines wrap with every chord in place (Phase 3). The three open Phase 0 phone checks are listed under the phases that need them.
 
 ## Scope
 
@@ -101,13 +101,38 @@ type PianoBlock = {
 - An unusual suffix is kept as typed. The root and bass still transpose.
 - A word that only starts with a chord letter, such as `Coda`, is kept as `{ text }`.
 - `{ text }` chords are shown as typed and never transpose.
-- Stored chords are the shapes as played. The capo is shown as information and doesn't change them.
+- Stored chords are the shapes a guitarist plays. The capo never changes them. A piano has no capo, so the Piano side shows them as they sound: G with capo 3 is shown as Bb.
 
 **Transpose**
 - Transpose is a view setting and never changes the stored song.
 - It moves chords and piano notes. Tabs stay as written, and the app says so whenever a tab is visible.
 - By 0 semitones, or a whole octave, chords stay exactly as written.
 - Otherwise sharps or flats follow the new key. In C major, in A minor and in songs without a key, they follow what the song already uses most, and sharps win a tie.
+
+**What a song shows**
+- Each song remembers its instrument (Guitar or Piano, starting with Guitar) and its layers: song details, section labels, lyrics, chords and chord diagrams. All start switched on, except the diagrams.
+- There are three views. Lyrics shows the lyrics without chords and diagrams. Chords shows lyrics and chords without diagrams. Diagrams shows all three.
+- Choosing a view leaves song details and section labels as they are. When lyrics, chords and diagrams match none of the three views, none is marked as chosen.
+- On the Guitar side, chords and key are moved by the chosen transpose. On the Piano side, they are moved by the transpose plus the capo.
+- The title is always shown. Hiding a layer never changes the song.
+
+**The notes of a chord**
+- They are listed from the root upwards, in English spelling, such as C E G for C and B D F# for Bm.
+- A double sharp or double flat is written as the plain note: the last note of Cdim7 is A, not Bbb.
+- A bass note, as in D/F#, is given separately, whether or not it belongs to the chord.
+- A `{ text }` chord, or a suffix nobody can be sure about, such as `C2` or `C7alt`, has no known notes. The app says so.
+
+**Guitar shapes**
+- The shape library has mistakes, so each shape is checked against the notes of the chord before it is shown. The app never invents a shape.
+- Every string that sounds must play a note of the chord.
+- Every note of the chord must sound. Only a perfect fifth may be missing, and only in chords of four or more notes.
+- With a bass note, the lowest sounding string must play it. A bass note that isn't part of the chord may sound on the lowest string only.
+- If a chord with a bass note has no shape, the app says so, and offers the same chord without the bass note, labelled as such.
+- Shapes keep the order of the library, which starts with the most common one. The same shape is never listed twice.
+
+**Piano keys**
+- The keyboard shows which notes belong to the chord. It doesn't claim to be a fingering.
+- The notes go upwards from the root. A bass note is added below them.
 
 **Tight chords**
 - A chord may hang over following letters that have no chord. A gap opens only when it would collide with the next chord.
@@ -148,7 +173,7 @@ type PianoBlock = {
 | Table | Contents |
 |---|---|
 | `songs` | `id`, `doc` (the song as JSON), `schema_version`, `revision`, `deleted_at`, plus copies of title, artist, kind, key, BPM and updated date for the library list |
-| `song_view_prefs` | Per song: preset, visible layers, instrument, transpose, font size, scroll speed |
+| `song_view_prefs` | Per song: visible layers, instrument, transpose, font size, and from Phase 5 the scroll speed |
 | `app_prefs` | Theme, chord naming, PDF defaults, date of the last export |
 | `restore_snapshots` | The last three copies of the library, each made just before a restore |
 
@@ -241,14 +266,16 @@ New songs are lyrics songs until Phase 7, because an instrumental has nothing to
 
 ### Phase 3: Viewer
 
+Built on the look in [design/design.md](design/design.md), which replaces the first colours on every screen.
+
 - Lyrics with chords above the right syllable, and section labels
-- Presets: Lyrics, Lyrics + Chords, Guitar, Piano, Custom
-- A bottom sheet to show or hide song details, section labels, lyrics, chords and chord diagrams
-- Transpose by half and whole tones, font size, and a guitar/piano switch. Each song remembers its settings.
-- Tap a chord for its diagram: a fretboard with fingers, open and muted strings, or a keyboard with note names
+- Three views (Lyrics, Chords, Diagrams) and a Guitar/Piano switch
+- A Display panel for text size, and to show or hide song details, section labels, lyrics, chords and chord diagrams
+- Transpose by half and whole tones. Each song remembers its settings.
+- Tap a chord, or the words under it, for its diagram: a fretboard with fingers, open and muted strings, or a keyboard with note names
 - Portrait and landscape
 
-If there is no verified guitar shape for a chord, the app says so. It never invents a fingering.
+The words of a line can be edited from the Edit menu until Phase 4 brings the real editor.
 
 **Done when** long accented lines wrap on the phone with every chord in place, which also answers the first Phase 0 question.
 
@@ -264,7 +291,7 @@ If there is no verified guitar shape for a chord, the app says so. It never inve
 
 - Large text, dark by default, using the layers chosen for the song
 - Autoscroll with start, pause, reset, speed and an optional countdown
-- A fixed reading guide on the screen. It marks where to read and doesn't claim to follow the music.
+- A fixed reading guide on the screen. The line at the guide is large and bright with a soft gold glow, and the others are dimmed. It marks where to read and doesn't claim to follow the music.
 - The screen stays awake
 
 **Done when** a full song scrolls smoothly from start to end without the screen turning off.
@@ -277,6 +304,8 @@ First run the Phase 0 PDF prototype on the phone.
 - The PDF always shows the song as it is on the screen: in the chosen key, with that key in the heading, and with the chosen chord names
 - Presets: Lyrics, Lyrics + Chords, Guitar practice sheet and Piano accompaniment (lyrics, chords and diagrams for that instrument)
 - A4 or US Letter, portrait or landscape, font size, song details, section labels, and an optional page of chord diagrams
+- White paper, near-black text, chords in deep amber and the logo in the heading, as in [design/design.md](design/design.md)
+- The fretboard and keyboard drawings from Phase 3
 - Page numbers, if Phase 0 showed that they work
 - Preview, then share or save
 
@@ -328,7 +357,8 @@ Notes are shown on a labelled grid, not as sheet music.
 | PDF | `expo-print`, from HTML and CSS |
 | Practice | `expo-keep-awake` |
 | Chord theory | `tonal` |
-| Guitar shapes | `@tombatossals/chords-db` (MIT) |
+| Guitar shapes | `@tombatossals/chords-db` (MIT), with every shape checked by the app |
+| Diagrams | SVG drawn by the app, shown with `react-native-svg` |
 | Tests | `jest-expo` |
 
 - Install Expo packages with `npx expo install`, so versions match the SDK.
@@ -337,7 +367,7 @@ Notes are shown on a labelled grid, not as sheet music.
 - Visible characters are counted with `unicode-segmenter` everywhere, so the phone and the browser preview always agree.
 - The browser preview (`npm run web`) is for development only. ChordFlow stays an Android app.
 - `expo-sqlite` doesn't run in Node, so repository tests use Node's built-in SQLite behind a small adapter.
-- Look: charcoal, warm off-black and ivory with a muted teal or gold accent. See [design_prompts/main.txt](design_prompts/main.txt).
+- Look: "Stage Light", defined in [design/design.md](design/design.md). The app uses the phone's own sans-serif font.
 
 ## After V1
 
@@ -372,5 +402,6 @@ Rules for AI features:
 | Placeholders for notation, inversions, metronome, audio upload and listening | Features appear when they work |
 | Timestamps and confidence markers as view layers | V1 has no timing or AI data to show |
 | Mock AI services, capability registry and model-management screen | Nothing to manage until a real AI feature exists |
+| Welcome screen with sign-in | There are no accounts in V1. It can come back together with sync. |
 | Onboarding tour | Sample songs and helpful empty states do the job |
 | Fixed subagent split | Most phases depend on the one before. Agents are used where a task suits them; see [CLAUDE.md](CLAUDE.md). |

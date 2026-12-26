@@ -4,9 +4,10 @@ import { createElement, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { formatKey } from '@/music/chord';
-import { formatTones, transposeKey } from '@/music/transpose';
+import { transposeKey } from '@/music/transpose';
 import { pageDimensions, songHtml, type PageSetup } from '@/prototypes/song-html';
 import { useSettings } from '@/settings/settings-context';
+import { shownShift } from '@/song/view';
 import { useSong } from '@/storage/use-song';
 import { themed } from '@/theme';
 
@@ -25,7 +26,7 @@ export default function PdfPreview() {
   const [state] = useSong(id);
   const { chordNaming: naming } = useSettings().settings;
 
-  const shown = state.status === 'ok' ? { song: state.song, transpose: state.view.transpose, naming } : null;
+  const shown = state.status === 'ok' ? { song: state.song, transpose: shownShift(state.song.meta.capo, state.view), naming } : null;
   const problem = state.status === 'problem' ? state.problem : null;
   const key = shown?.song.meta.key;
 
@@ -41,7 +42,7 @@ export default function PdfPreview() {
       </View>
       {shown && (
         <Text style={styles.note}>
-          {setupName(page)}, {key ? `key ${formatKey(transposeKey(key, shown.transpose), shown.naming)} ` : ''}({formatTones(shown.transpose)})
+          {[setupName(page), key && `key ${formatKey(transposeKey(key, shown.transpose), shown.naming)}`].filter(Boolean).join(', ')}
         </Text>
       )}
       <Text style={styles.note}>{problem ?? 'Layout only, without the embedded font, page breaks or page numbers.'}</Text>
@@ -67,7 +68,7 @@ export default function PdfPreview() {
 const useStyles = themed((c) => ({
   screen: { flex: 1, padding: 16, gap: 12 },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  button: { minHeight: 44, paddingHorizontal: 16, borderRadius: 10, backgroundColor: c.surface, justifyContent: 'center' },
+  button: { minHeight: 44, paddingHorizontal: 16, borderRadius: 10, backgroundColor: c.surfaceRaised, justifyContent: 'center' },
   buttonText: { color: c.text },
-  note: { color: c.muted, fontSize: 13 },
+  note: { color: c.textSecondary, fontSize: 13 },
 }));

@@ -1,0 +1,184 @@
+// Written from "What a song shows", "Chords" (the capo) and "Transpose" in PLAN.md.
+import { createTransposer } from '@/music/transpose';
+import { DEFAULT_VIEW, songViewPrefsSchema, type Layers } from '@/settings/prefs';
+import type { SongDoc } from '@/song/schema';
+import { shownShift, viewOf, withView, type ViewName } from '@/song/view';
+
+const BOOLS = [false, true];
+const VIEWS: ViewName[] = ['lyrics', 'chords', 'diagrams'];
+
+// "Lyrics shows the lyrics without chords and diagrams. Chords shows lyrics and chords
+// without diagrams. Diagrams shows all three."
+const PARTS: Record<ViewName, { lyrics: boolean; chords: boolean; diagrams: boolean }> = {
+  lyrics: { lyrics: true, chords: false, diagrams: false },
+  chords: { lyrics: true, chords: true, diagrams: false },
+  diagrams: { lyrics: true, chords: true, diagrams: true },
+};
+
+function allLayers(): Layers[] {
+  const result: Layers[] = [];
+  for (const details of BOOLS)
+    for (const labels of BOOLS)
+      for (const lyrics of BOOLS)
+        for (const chords of BOOLS)
+          for (const diagrams of BOOLS) result.push({ details, labels, lyrics, chords, diagrams });
+  return result;
+}
+
+function expectedView(layers: Layers): ViewName | null {
+  const found = VIEWS.find(
+    (view) =>
+      PARTS[view].lyrics === layers.lyrics &&
+      PARTS[view].chords === layers.chords &&
+      PARTS[view].diagrams === layers.diagrams,
+  );
+  return found ?? null;
+}
+
+describe('views', () => {
+  test('viewOf names the matching view, whatever details and labels are, or none', () => {
+    for (const layers of allLayers()) {
+      expect({ layers, view: viewOf(layers) }).toEqual({ layers, view: expectedView(layers) });
+    }
+  });
+
+  test('"Choosing a view leaves song details and section labels as they are"', () => {
+    for (const layers of allLayers()) {
+      for (const view of VIEWS) {
+        const before = { ...layers };
+        const after = withView(layers, view);
+        expect(after).toEqual({ details: before.details, labels: before.labels, ...PARTS[view] });
+        expect(viewOf(after)).toBe(view);
+        expect(layers).toEqual(before);
+      }
+    }
+  });
+});
+
+describe('view settings', () => {
+  const layers: Layers = { details: true, labels: true, lyrics: true, chords: true, diagrams: false };
+  const defaults = { transpose: 0, fontSize: 20, instrument: 'guitar', layers };
+
+  test('a new song starts with Guitar and every layer on except the diagrams', () => {
+    expect(songViewPrefsSchema.parse({})).toEqual(defaults);
+    expect(DEFAULT_VIEW).toEqual(defaults);
+    expect(viewOf(DEFAULT_VIEW.layers)).toBe('chords');
+  });
+
+  test('an old stored value keeps its transpose and text size', () => {
+    expect(songViewPrefsSchema.parse({ transpose: 2, fontSize: 24 })).toEqual({ ...defaults, transpose: 2, fontSize: 24 });
+  });
+
+  test('one damaged layer falls back alone', () => {
+    const stored = { details: false, labels: false, lyrics: false, chords: false, diagrams: true };
+    const keys = ['details', 'labels', 'lyrics', 'chords', 'diagrams'] as const;
+    for (const key of keys) {
+      const parsed = songViewPrefsSchema.parse({
+        transpose: 3,
+        fontSize: 30,
+        instrument: 'piano',
+        layers: { ...stored, [key]: 'broken' },
+      });
+      expect(parsed).toEqual({
+        transpose: 3,
+        fontSize: 30,
+        instrument: 'piano',
+        layers: { ...stored, [key]: layers[key] },
+      });
+    }
+  });
+
+  test('a damaged layers value falls back without losing the other settings', () => {
+    for (const damaged of ['broken', 7, null, true]) {
+      expect(songViewPrefsSchema.parse({ transpose: -2, fontSize: 18, instrument: 'piano', layers: damaged })).toEqual({
+        transpose: -2,
+        fontSize: 18,
+        instrument: 'piano',
+        layers,
+      });
+    }
+  });
+});
+
+describe('shownShift', () => {
+  const pitchClass = (value: number) => ((value % 12) + 12) % 12;
+
+  test('"On the Guitar side, chords and key are moved by the chosen transpose"', () => {
+    for (let capo = 0; capo <= 11; capo += 1) {
+      for (let transpose = -11; transpose <= 11; transpose += 1) {
+        expect(shownShift(capo, { transpose, instrument: 'guitar' })).toBe(transpose);
+      }
+    }
+  });
+
+  test('"On the Piano side, they are moved by the transpose plus the capo"', () => {
+    expect(shownShift(0, { transpose: 0, instrument: 'piano' })).toBe(0);
+    expect(shownShift(3, { transpose: 0, instrument: 'piano' })).toBe(3);
+    expect(shownShift(3, { transpose: 2, instrument: 'piano' })).toBe(5);
+    for (let capo = 0; capo <= 11; capo += 1) {
+      for (let transpose = -11; transpose <= 11; transpose += 1) {
+        const shift = shownShift(capo, { transpose, instrument: 'piano' });
+        expect(pitchClass(shift)).toBe(pitchClass(transpose + capo));
+      }
+    }
+  });
+});
+
+describe('a song in G with capo 3', () => {
+  const song: SongDoc = {
+    schemaVersion: 1,
+    id: '3f2b8c1e-5a4d-4e7b-9c2a-1d6f0b8e4a11',
+    meta: {
+      title: 'Capo test',
+      kind: 'lyrics',
+      key: 'G',
+      timeSignature: { beats: 4, unit: 4 },
+      capo: 3,
+      links: [],
+      notes: '',
+    },
+    sections: [
+      {
+        id: 's1',
+        label: '',
+        blocks: [
+          {
+            type: 'lyric',
+            id: 'l1',
+            text: 'Silent night',
+            chords: [
+              { id: 'c1', at: 0, chord: { root: 'G', suffix: '' } },
+              { id: 'c2', at: 7, chord: { root: 'D', suffix: '' } },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const original = JSON.stringify(song);
+
+  const cases = [
+    { instrument: 'guitar', transpose: 0, key: 'G', g: 'G', d: 'D' },
+    { instrument: 'piano', transpose: 0, key: 'Bb', g: 'Bb', d: 'F' },
+    { instrument: 'guitar', transpose: 2, key: 'A', g: 'A', d: 'E' },
+    { instrument: 'piano', transpose: 2, key: 'C', g: 'C', d: 'G' },
+  ] as const;
+
+  test('shows shapes on the Guitar side and sounding chords on the Piano side', () => {
+    for (const item of cases) {
+      const shift = shownShift(song.meta.capo, { transpose: item.transpose, instrument: item.instrument });
+      const transposer = createTransposer(song, shift);
+      expect(transposer.key).toBe(item.key);
+      expect(transposer.chord({ root: 'G', suffix: '' })).toEqual({ root: item.g, suffix: '' });
+      expect(transposer.chord({ root: 'D', suffix: '' })).toEqual({ root: item.d, suffix: '' });
+    }
+  });
+
+  test('"The capo never changes them": the stored song is untouched', () => {
+    for (const item of cases) {
+      const shift = shownShift(song.meta.capo, { transpose: item.transpose, instrument: item.instrument });
+      createTransposer(song, shift).chord({ root: 'G', suffix: '' });
+      expect(JSON.stringify(song)).toBe(original);
+    }
+  });
+});

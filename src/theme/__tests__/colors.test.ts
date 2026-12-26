@@ -1,4 +1,4 @@
-import { dark, light, type Colors } from '../colors';
+import { dark, instrumentColors, light, type Colors } from '../colors';
 
 function brightness(hex: string): number {
   const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
@@ -14,12 +14,28 @@ function contrast(a: string, b: string): number {
 }
 
 // WCAG AA asks for at least 4.5 for normal text.
-const PAIRS: [text: keyof Colors, behind: keyof Colors][] = (['text', 'muted', 'accent', 'warning', 'danger'] as const).flatMap(
-  (text) => (['background', 'header', 'surface'] as const).map((behind): [keyof Colors, keyof Colors] => [text, behind]),
-);
+type Pair = [text: keyof Colors, behind: keyof Colors];
+const PAIRS: Pair[] = [
+  ...(['text', 'textSecondary', 'accentText', 'success'] as const).flatMap((text) =>
+    (['background', 'surface', 'surfaceRaised'] as const).map((behind): Pair => [text, behind]),
+  ),
+  // The dark red from design.md is a little too weak on raised parts, so it isn't used there.
+  ['error', 'background'],
+  ['error', 'surface'],
+  ['onAccent', 'accent'],
+  ['onAccent', 'accentPressed'],
+];
 
 describe.each([['dark', dark], ['light', light]] as const)('%s theme', (_, colors) => {
-  test.each([...PAIRS, ['onAccent', 'accent'] as [keyof Colors, keyof Colors]])('%s is readable on %s', (text, behind) => {
+  test.each(PAIRS)('%s is readable on %s', (text, behind) => {
     expect(contrast(colors[text], colors[behind])).toBeGreaterThanOrEqual(4.5);
   });
+});
+
+test('the instrument drawings are readable', () => {
+  const { fretboard, ivory, ebony, gold, onGold } = instrumentColors;
+  expect(contrast(ivory, fretboard)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(gold, fretboard)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(onGold, gold)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(ebony, ivory)).toBeGreaterThanOrEqual(4.5);
 });

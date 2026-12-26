@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { DatabaseSync } from 'node:sqlite';
 
+import { DEFAULT_VIEW } from '@/settings/prefs';
 import { instrumentalSample, lyricsSample } from '@/song/samples';
 import type { SongDoc } from '@/song/schema';
 
@@ -133,17 +134,17 @@ describe('settings', () => {
     expect(await prefs.loadApp()).toEqual({ chordNaming: 'hungarian', theme: 'light', lastExportAt: null });
 
     await songs.save(lyricsSample);
-    expect(await prefs.loadSongView(lyricsSample.id)).toEqual({ transpose: 0, fontSize: 20 });
-    await prefs.saveSongView(lyricsSample.id, { transpose: -3, fontSize: 34 });
-    expect(await prefs.loadSongView(lyricsSample.id)).toEqual({ transpose: -3, fontSize: 34 });
+    expect(await prefs.loadSongView(lyricsSample.id)).toEqual(DEFAULT_VIEW);
+    await prefs.saveSongView(lyricsSample.id, { ...DEFAULT_VIEW, transpose: -3, fontSize: 34 });
+    expect(await prefs.loadSongView(lyricsSample.id)).toEqual({ ...DEFAULT_VIEW, transpose: -3, fontSize: 34 });
   });
 
   test('replace only the damaged value with its default', async () => {
     const { prefs, songs, sqlite } = await setUp();
     await songs.save(lyricsSample);
     sqlite.prepare('INSERT INTO song_view_prefs VALUES (?, ?)').run(lyricsSample.id, '{"transpose":"x","fontSize":34}');
-    expect(await prefs.loadSongView(lyricsSample.id)).toEqual({ transpose: 0, fontSize: 34 });
+    expect(await prefs.loadSongView(lyricsSample.id)).toEqual({ ...DEFAULT_VIEW, fontSize: 34 });
     sqlite.prepare("UPDATE song_view_prefs SET prefs = 'broken'").run();
-    expect(await prefs.loadSongView(lyricsSample.id)).toEqual({ transpose: 0, fontSize: 20 });
+    expect(await prefs.loadSongView(lyricsSample.id)).toEqual(DEFAULT_VIEW);
   });
 });

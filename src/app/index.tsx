@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import { Link, Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { backupReminder } from '@/backup/reminder';
@@ -14,7 +14,7 @@ import { duplicateSong } from '@/song/details';
 import { searchSongs } from '@/song/search';
 import { getStorage } from '@/storage/expo-database';
 import type { SongSummary } from '@/storage/song-repository';
-import { themed, TITLE_FONT, useColors } from '@/theme';
+import { themed, useColors } from '@/theme';
 
 type Library = { songs: SongSummary[]; reminder: string | null };
 type Open = { song: SongSummary; step: 'menu' | 'delete' } | null;
@@ -64,6 +64,12 @@ export default function LibraryScreen() {
       <Stack.Screen
         options={{
           title: 'ChordFlow',
+          headerTitle: () => (
+            <View style={styles.brand}>
+              <Image source={require('@/assets/logo.png')} accessible={false} style={{ width: 32, height: 32 }} />
+              <Text style={styles.brandName}>ChordFlow</Text>
+            </View>
+          ),
           headerRight: () => (
             <Link href="/settings" asChild>
               <Pressable accessibilityRole="button" style={styles.headerButton}>
@@ -77,7 +83,7 @@ export default function LibraryScreen() {
         <TextInput
           accessibilityLabel="Search songs"
           placeholder="Search title or artist"
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={colors.textSecondary}
           style={styles.search}
           value={query}
           onChangeText={setQuery}
@@ -114,7 +120,9 @@ export default function LibraryScreen() {
         renderItem={({ item }) => (
           <View style={styles.row}>
             <Pressable accessibilityRole="button" style={styles.song} onPress={() => router.push({ pathname: '/song/[id]', params: { id: item.id } })}>
-              <Text style={styles.key} numberOfLines={1}>{item.key ? formatKey(item.key, chordNaming) : ''}</Text>
+              <View style={styles.keyTile}>
+                <Text style={styles.key} numberOfLines={1}>{item.key ? formatKey(item.key, chordNaming) : '–'}</Text>
+              </View>
               <View style={styles.words}>
                 <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
                 {item.artist && <Text style={styles.detail} numberOfLines={1}>{item.artist}</Text>}
@@ -162,21 +170,24 @@ const useStyles = themed((c) => ({
   page: { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
   headerButton: { minHeight: 48, paddingHorizontal: 16, justifyContent: 'center' },
   headerLabel: { color: c.text, fontSize: 16 },
-  search: { minHeight: 52, marginHorizontal: 16, marginTop: 8, marginBottom: 4, paddingHorizontal: 16, borderRadius: 26, backgroundColor: c.surface, color: c.text, fontSize: 17 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brandName: { color: c.text, fontSize: 21, fontWeight: '700' },
+  search: { minHeight: 52, marginHorizontal: 16, marginTop: 8, marginBottom: 4, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, color: c.text, fontSize: 17 },
   notice: { paddingHorizontal: 20, paddingVertical: 8 },
-  list: { paddingVertical: 8, flexGrow: 1 },
-  reminder: { marginHorizontal: 16, marginVertical: 8, padding: 16, gap: 4, borderRadius: 12, borderWidth: 1, borderColor: c.warning },
+  list: { padding: 16, paddingTop: 8, gap: 10, flexGrow: 1 },
+  reminder: { padding: 16, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: c.accentText },
   reminderAction: { color: c.text, fontSize: 16, fontWeight: '600' },
-  // An index like in a printed songbook: the key stands in its own column, in the colour of the chords.
-  row: { flexDirection: 'row', alignItems: 'stretch' },
-  song: { flex: 1, flexDirection: 'row', alignItems: 'baseline', paddingVertical: 14, paddingLeft: 16 },
-  key: { width: 58, color: c.accent, fontSize: 19, fontWeight: '700' },
-  words: { flex: 1, gap: 3 },
-  title: { color: c.text, fontSize: 20, lineHeight: 27, fontFamily: TITLE_FONT },
-  detail: { color: c.muted, fontSize: 15 },
-  more: { width: 56, alignItems: 'center', justifyContent: 'center' },
-  moreLabel: { color: c.muted, fontSize: 24 },
+  row: { flexDirection: 'row', alignItems: 'stretch', borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
+  song: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12 },
+  // The key takes the place of a cover picture, in the colour of the chords.
+  keyTile: { width: 56, height: 56, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  key: { color: c.accentText, fontSize: 20, fontWeight: '700' },
+  words: { flex: 1, gap: 2 },
+  title: { color: c.text, fontSize: 17, lineHeight: 23, fontWeight: '700' },
+  detail: { color: c.textSecondary, fontSize: 14 },
+  more: { width: 48, alignItems: 'center', justifyContent: 'center' },
+  moreLabel: { color: c.textSecondary, fontSize: 24 },
   empty: { flex: 1, justifyContent: 'center', padding: 24, gap: 16 },
-  emptyTitle: { color: c.text, fontSize: 26, lineHeight: 34, fontFamily: TITLE_FONT },
-  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.line },
+  emptyTitle: { color: c.text, fontSize: 24, lineHeight: 32, fontWeight: '700' },
+  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.border },
 }));

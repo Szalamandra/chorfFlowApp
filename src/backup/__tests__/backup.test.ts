@@ -1,6 +1,7 @@
 // Written from the "Backup file" and "Restore" sections of PLAN.md.
 import { readBackup, writeBackup, type Backup, type BackupSong } from '@/backup/format';
 import { planRestore, type LibrarySong, type RestorePlan } from '@/backup/plan-restore';
+import { DEFAULT_VIEW, type SongViewPrefs } from '@/settings/prefs';
 import { instrumentalSample, lyricsSample } from '@/song/samples';
 import type { SongDoc } from '@/song/schema';
 
@@ -9,8 +10,8 @@ import starter from '../../../starter/chordflow-starter-library.json';
 const CREATED = '2026-03-10T12:00:00.000Z';
 const FILE_DATE = '2026-03-01T08:30:00.000Z';
 const APP_DATE = '2026-02-01T08:30:00.000Z';
-const FILE_VIEW = { transpose: 2, fontSize: 24 };
-const APP_VIEW = { transpose: -1, fontSize: 18 };
+const FILE_VIEW: SongViewPrefs = { ...DEFAULT_VIEW, transpose: 2, fontSize: 24, instrument: 'piano' };
+const APP_VIEW: SongViewPrefs = { ...DEFAULT_VIEW, transpose: -1, fontSize: 18 };
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -146,8 +147,8 @@ describe('backup file', () => {
     file.songs[1].view = { transpose: 2, fontSize: null };
     const result = readOk(JSON.stringify(file));
     expect(result.backup.songs.map((s) => s.view)).toEqual([
-      { transpose: 0, fontSize: 24 },
-      { transpose: 2, fontSize: 20 },
+      { ...DEFAULT_VIEW, transpose: 0, fontSize: 24 },
+      { ...DEFAULT_VIEW, transpose: 2, fontSize: 20 },
     ]);
     expect(result.damaged).toEqual([]);
   });

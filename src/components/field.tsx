@@ -17,7 +17,7 @@ export function Field({ label, help, problem, style, ...input }: Props) {
       <Text style={styles.label}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
-        placeholderTextColor={colors.muted}
+        placeholderTextColor={colors.textSecondary}
         style={[styles.input, input.multiline && styles.tall, problem !== undefined && styles.wrong, style]}
         {...input}
       />
@@ -29,9 +29,9 @@ export function Field({ label, help, problem, style, ...input }: Props) {
 const useStyles = themed((c) => ({
   group: { gap: 6 },
   label: { color: c.text, fontSize: 16, fontWeight: '600' },
-  input: { minHeight: 52, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, color: c.text, fontSize: 17 },
+  input: { minHeight: 52, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, color: c.text, fontSize: 17 },
   tall: { minHeight: 104, textAlignVertical: 'top' },
-  wrong: { borderColor: c.danger },
-  help: { color: c.muted, fontSize: 14, lineHeight: 20 },
-  problem: { color: c.danger },
+  wrong: { borderColor: c.error },
+  help: { color: c.textSecondary, fontSize: 14, lineHeight: 20 },
+  problem: { color: c.error },
 }));

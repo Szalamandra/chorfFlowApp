@@ -47,7 +47,7 @@ export default function BackupScreen() {
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [question, setQuestion] = useState<Question>(null);
   const [busy, setBusy] = useState(false);
-  const [report, setReport] = useState<{ kind: 'muted' | 'warning' | 'danger'; text: string } | null>(null);
+  const [report, setReport] = useState<{ kind: 'success' | 'warning' | 'danger'; text: string } | null>(null);
 
   const refresh = useCallback(async () => {
     const { songs, backups } = await getStorage();
@@ -80,7 +80,7 @@ export default function BackupScreen() {
       await update({ lastExportAt: createdAt });
       if (unreadable.length > 0)
         return { kind: 'warning', text: `${songCount(songs)} exported. Left out, because the app can't read them: ${unreadable.join(', ')}. They are still stored here.` };
-      return { kind: 'muted', text: `${songCount(songs)} exported. Check that the file is where you want it: ChordFlow can't see whether it was kept.` };
+      return { kind: 'success', text: `${songCount(songs)} exported. Check that the file is where you want it: ChordFlow can't see whether it was kept.` };
     });
 
   const choose = () =>
@@ -103,7 +103,7 @@ export default function BackupScreen() {
       await (await getStorage()).backups.restore(chosen.backup, mode);
       await reload();
       setChosen(null);
-      return { kind: 'muted', text: 'Restored. If this is not what you wanted, use "Undo last restore" below.' };
+      return { kind: 'success', text: 'Restored. If this is not what you wanted, use "Undo last restore" below.' };
     });
 
   const undo = () =>
@@ -111,7 +111,7 @@ export default function BackupScreen() {
       await (await getStorage()).backups.undoRestore();
       await reload();
       setChosen(null);
-      return { kind: 'muted', text: 'The last restore was undone.' };
+      return { kind: 'success', text: 'The last restore was undone.' };
     });
 
   const emptyLibrary = state?.songs === 0;
@@ -188,9 +188,9 @@ export default function BackupScreen() {
 }
 
 const useStyles = themed((c) => ({
-  page: { padding: 20, paddingBottom: 64, gap: 36, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  group: { gap: 10 },
-  heading: { color: c.text, fontSize: 17, fontWeight: '600' },
-  file: { gap: 12, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: c.line },
+  page: { padding: 16, paddingBottom: 64, gap: 16, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  group: { gap: 10, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
+  heading: { color: c.text, fontSize: 17, fontWeight: '700' },
+  file: { gap: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: c.border },
   titles: { color: c.text, fontSize: 16, lineHeight: 24 },
 }));
