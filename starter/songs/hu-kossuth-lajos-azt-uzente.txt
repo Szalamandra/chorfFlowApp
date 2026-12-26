@@ -1,0 +1,25 @@
+title: Kossuth Lajos azt üzente
+artist: Magyar népdal
+key: Am
+bpm: 120
+time: 4/4
+link: https://znosti.hu/zene/1xu/gyak/kossuth_lajosC.pdf
+link: https://ukulele.hu/en/downloads/kossuthnota-kossuthnota
+note: Song of the 1848–49 revolution. Its composer is not known for certain.
+note: Only the first verse has chords in the source. The other verses are sung to the same melody.
+
+[1. versszak]
+[Am]Kossuth Lajos azt üzente,
+[C]Elfogyott a [G7]regiment[C]je.
+[Am]Ha még egyszer [G7]azt üzeni,
+[Am]Mindnyájunknak el kell menni.
+[Am]Éljen [E7]a ma[Am]gyar szabadság,
+[Am]Éljen [E7]a ha[Am]za!
+
+[2. versszak]
+Esik eső karikára,
+Kossuth Lajos kalapjára.
+Valahány csepp esik rája,
+Annyi áldás szálljon rája.
+Éljen a magyar szabadság,
+Éljen a haza!

@@ -1,0 +1,38 @@
+title: Mennyből az angyal
+artist: Magyar karácsonyi ének
+key: C
+link: http://www.dev.bucsuhazy.hu/doku.php?id=karacsonyi_dalok
+link: https://gitarkotta.com/mennybol-az-angyal-karacsonyi-dalok-gitartab-es-akkordok/
+note: Traditional Hungarian Christmas carol.
+note: Only the first verse has chords in the source. The other verses are sung to the same melody.
+note: The source gives no time signature, so 4/4 is only the app's default.
+
+[1. versszak]
+[C]Mennyből az [G]angyal [Am]lejött hoz[C]zátok,
+[C]pász[F]to[C]rok, [Am]pász[F]to[C]rok!
+[C]Hogy Betle[C7]hembe [F]sietve [Fm]menvén
+[C]lás[E7]sá[Am]tok, [Dm]lás[G7]sá[C]tok.
+
+[2. versszak]
+Istennek fia, aki született
+jászolban, jászolban,
+Ő leszen néktek üdvözítőtök
+valóban, valóban.
+
+[3. versszak]
+Mellette vagyon az édesanyja,
+Mária, Mária.
+Barmok közt fekszik, jászolban nyugszik
+szent fia, szent fia.
+
+[4. versszak]
+El is menének köszöntésére
+azonnal, azonnal,
+Szép ajándékot vivén szívükben
+magukkal, magukkal.
+
+[5. versszak]
+A kis Jézuskát egyenlőképpen
+imádják, imádják,
+A nagy Úristent ilyen nagy jóért
+mind áldják, mind áldják.

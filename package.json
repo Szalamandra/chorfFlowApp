@@ -11,6 +11,7 @@
     "apk": "node scripts/build-apk.mjs",
     "web": "expo start --web",
     "check": "node scripts/check.mjs",
+    "starter": "node scripts/starter-library.mjs",
     "preview": "node scripts/preview.mjs"
   },
   "dependencies": {

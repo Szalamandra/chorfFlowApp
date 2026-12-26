@@ -1,0 +1,20 @@
+title: A kis Jézus megszületett
+artist: Magyar karácsonyi népdal
+key: C
+link: https://gitarkotta.com/a-kis-jezus-megszuletett-karacsonyi-dalok-gitartab-es-akkordok/
+link: https://gitartab.hu/hu/tab/karacsonyi-dalok/a-kis-jezus-megszuletett/53502
+note: Traditional Hungarian Christmas song, collected by Volly István in Pereg in 1930.
+note: The source places the chords only roughly, so check by ear where each change falls.
+note: The source gives no time signature, so 4/4 is only the app's default.
+
+[1. versszak]
+[C]A kis Jézus megszületett, [Am]örvend[G]jünk!
+[C]Elküldötte ő szent fiát [Am]Iste[G]nünk!
+[G]Betlehemben fekszik ron[C]gyos já[G]szolban,
+[G]azért van oly fényesség a [C]vá[G]ros[C]ban.
+
+[2. versszak]
+[C]Eleibe térdepelünk [Am]mindnyá[G]jan,
+[C]örvendezve énekelünk [Am]vígság[G]ban!
+[G]Dicséretet mondunk é[C]desany[G]jának,
+[G]ajándékot hozunk a kis [C]Jé[G]zus[C]nak.

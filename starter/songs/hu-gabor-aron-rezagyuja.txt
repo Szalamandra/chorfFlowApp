@@ -1,0 +1,29 @@
+title: Gábor Áron rézágyúja
+artist: Magyar népdal
+key: C
+bpm: 120
+time: 4/4
+link: https://znosti.hu/zene/1xu/gyak/gabor_aron_rezagyuja.pdf
+link: https://hu.wikipedia.org/wiki/G%C3%A1bor_%C3%81ron_r%C3%A9z%C3%A1gy%C3%BAja
+note: Hungarian folk song about the 1848–49 revolution.
+note: Only the first verse has chords in the source. The other verses are sung to the same melody.
+
+[1. versszak]
+[C]Gábor Áron [F]rézágyúja
+[G7]fel van virá[C]gozva,
+[C]Indulnak már [F]a tüzérek
+[G7]messze a ha[C]tárra.
+[C]Nehéz a rézágyú,
+felszántja a hegyet, völgyet,
+[C]Édes rózsám, [F]a hazáért
+[G7]el kell válnom [C]tőled!
+
+[2. versszak]
+Véres a föld, magyar huszár
+vére folyik rajta,
+Csak még egyszer gondolj vissza
+szép magyar hazádra!
+Anyám, te jó lélek,
+találkozom-e még véled?
+Holnapután messzi földre,
+hosszú útra kélek.

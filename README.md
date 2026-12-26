@@ -19,6 +19,7 @@ npm install
 | `npm run web` | Browser preview at http://localhost:8081, updated as you edit |
 | `npm run check` | Runs the type, style and logic checks together |
 | `npm run preview -- open:/ shot:page.png` | Clicks through the preview and takes screenshots. The steps are listed in [scripts/preview.mjs](scripts/preview.mjs). |
+| `npm run starter` | Rebuilds [the starter library](starter/chordflow-starter-library.json) from the text files in [starter/songs](starter/songs). Add it in the app with Settings → Back up and restore → Choose file → Merge. |
 | `npm run apk` | Builds a signed APK for a phone |
 | `npm run apk -- --emulator` | Builds a signed APK for the Android emulator |
 

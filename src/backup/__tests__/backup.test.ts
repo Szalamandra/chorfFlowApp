@@ -4,6 +4,8 @@ import { planRestore, type LibrarySong, type RestorePlan } from '@/backup/plan-r
 import { instrumentalSample, lyricsSample } from '@/song/samples';
 import type { SongDoc } from '@/song/schema';
 
+import starter from '../../../starter/chordflow-starter-library.json';
+
 const CREATED = '2026-03-10T12:00:00.000Z';
 const FILE_DATE = '2026-03-01T08:30:00.000Z';
 const APP_DATE = '2026-02-01T08:30:00.000Z';
@@ -295,5 +297,30 @@ describe('restore: replace', () => {
   test('app settings are taken from the file', () => {
     const plan = planRestore([], backupOf(lyricsSample), 'replace', ids());
     expect(plan.settings).toEqual({ chordNaming: 'hungarian', theme: 'light' });
+  });
+});
+
+describe('the starter library', () => {
+  const read = () => {
+    const result = readBackup(JSON.stringify(starter));
+    if (result.status !== 'ok') throw new Error('The starter file cannot be read.');
+    return result;
+  };
+
+  test('every song can be read, and every song has chords and its source', () => {
+    const { backup, damaged } = read();
+    expect(damaged).toEqual([]);
+    expect(backup.songs.length).toBe(starter.songs.length);
+    for (const { song } of backup.songs) {
+      const lines = song.sections.flatMap((section) => section.blocks);
+      expect(lines.some((line) => line.type === 'lyric' && line.chords.length > 0)).toBe(true);
+      expect(song.meta.links.length).toBeGreaterThan(0);
+    }
+  });
+
+  test('merging it a second time adds nothing', () => {
+    const { backup } = read();
+    const library = backup.songs.map(({ song }) => inApp(song));
+    expect(planRestore(library, backup, 'merge', ids()).write).toEqual([]);
   });
 });

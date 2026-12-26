@@ -1,0 +1,39 @@
+title: Angels From The Realms Of Glory
+artist: James Montgomery, Henry Smart
+key: G
+time: 4/4
+capo: 3
+link: https://github.com/pathawks/Christmas-Songs
+note: Words: James Montgomery.
+note: Music: Henry Smart.
+note: With the capo on fret 3 it sounds in Bb.
+note: Sing the chorus after every verse.
+
+[Verse 1]
+[G]Angels, from the realms of glory,
+[C]Wing your [G]flight o’er [D]all the [G]earth;
+[G]Ye, who sang creation’s [Em/B]sto[B]ry,
+[Em]Now proclaim Mes[A]siah’s [D]birth:
+
+[Chorus]
+[D]Come and worship,
+[G]Come and [C]worship,
+[Am]Worship [C]Christ, the [D]newborn [G]King
+
+[Verse 2]
+[G]Shepherds, in the field abiding,
+[C]Watching [G]o’er your [D]flocks by [G]night;
+[G]God with man is now re[Em/B]si[B]ding,
+[Em]Yonder shines the [A]infant [D]light:
+
+[Verse 3]
+[G]Sages, leave your contemplations,
+[C]Brighter [G]visions [D]beam a[G]far;
+[G]Seek the great Desire of [Em/B]na[B]tions,
+[Em]Ye have seen His [A]natal [D]star:
+
+[Verse 4]
+[G]Saints and angels join in praising
+[C]Thee; the [G]Father, [D]Spirit, [G]Son!
+[G]Evermore their voices [Em/B]rais[B]ing
+[Em]to th’eternal [A]Three in [D]One.

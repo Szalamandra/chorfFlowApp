@@ -1,0 +1,36 @@
+title: Lo, How A Rose E’er Blooming
+artist: German carol
+key: D
+capo: 3
+link: https://github.com/pathawks/Christmas-Songs
+note: Words: traditional German, 15th century; English by Theodore Baker, 1894 (verses 1 and 2) and Harriet R. Krauth (verse 3).
+note: Music: Kölner Gesangbuch, 1599, harmonised by Michael Praetorius, 1609.
+note: With the capo on fret 3 it sounds in F.
+note: The source gives no time signature, so 4/4 is only the app's default.
+
+[Verse 1]
+[D]Lo, how a [G]rose e’er [A]bloo[Bm]ming
+[G]from [D]tender[Bm] stem[A] hath [D]sprung!
+Of Jesse’s [G]lineage [A]co[Bm]ming
+[G]as [D]men of[Bm] old[A] have [D]sung,
+It [Em]came a [D]flow’r [A]bright,
+Amid the [G]cold of [A]win[B]ter,
+[Em]When [D]half spent[A] was the [D]night.
+
+[Verse 2]
+[D]Isaiah [G]’twas fore[A]told [Bm]it,
+[G]The [D]Rose I[Bm] have[A] in [D]mind,
+With Mary [G]we be[A]hold [Bm]it,
+[G]The [D]virgin[Bm] moth[A]er [D]kind.
+To [Em]show God’s [D]love a[A]right,
+She bore to [G]men a [A]Sav[B]ior,
+[Em]When [D]half spent[A] was the [D]night.
+
+[Verse 3]
+[D]This Flow’r, whose [G]fragrance [A]ten[Bm]der
+[G]With [D]sweetness[Bm] fills[A] the [D]air,
+Dispels with [G]glorious [A]splen[Bm]dor
+[G]The [D]darkness[Bm] ev[A]’ry[D]where.
+True [Em]Man, yet [D]very [A]God,
+From sin and [G]death He [A]saves [B]us
+[Em]And [D]lightens[A] ev’ry [D]load.

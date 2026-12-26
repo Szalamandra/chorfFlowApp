@@ -1,0 +1,25 @@
+title: Hull a szilva a fáról
+artist: Magyar népdal
+key: Am
+bpm: 120
+time: 2/4
+link: https://znosti.hu/zene/1xu/gyak/hull_a_szilva.pdf
+link: https://tabs.ultimate-guitar.com/tab/5007019
+note: Traditional Hungarian folk song.
+note: Another version plays Dm and Am instead of G and C in the first two lines, and E7 instead of E.
+note: Only the first verse has chords in the source. The other verses are sung to the same melody.
+
+[1. versszak]
+[Am]Hull a szilva a fáról,
+[G]Most jövök a [C]tanyáról.
+[G]Ej, haj, [C]ruca ruca, [Am]kuko[E]rica [Am]derce.
+
+[2. versszak]
+Egyik ága lehajlott,
+Az én rózsám elhagyott.
+Ej, haj, ruca ruca, kukorica derce.
+
+[3. versszak]
+Kis kalapom fekete,
+Páva tolla van benne.
+Ej, haj, ruca ruca, kukorica derce.

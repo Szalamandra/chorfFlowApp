@@ -69,7 +69,7 @@ const useStyles = themed((c) => ({
   lyricRow: { flexDirection: 'row', alignItems: 'center' },
   gap: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', overflow: 'hidden' },
   // Positioned on its own, so the line never takes up space itself.
-  hyphen: { position: 'absolute', left: 2, right: 2, backgroundColor: c.gap },
+  hyphen: { position: 'absolute', left: 1, right: 1, backgroundColor: c.gap },
   chord: { color: c.accent, fontWeight: '700' },
   lyric: { color: c.text },
 }));

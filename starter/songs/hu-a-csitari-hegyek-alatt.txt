@@ -1,0 +1,39 @@
+title: A csitári hegyek alatt
+artist: Magyar népdal
+key: Am
+bpm: 96
+time: 4/4
+link: https://znosti.hu/zene/1xu/gyak/csitari.pdf
+note: Traditional Hungarian folk song.
+note: The second half of each verse is repeated.
+note: Only the first verse has chords in the source. The other verses are sung to the same melody.
+
+[1. versszak]
+[Am]A csitári hegyek alatt
+[G]régen lee[Dm]sett a [E]hó.
+[Am]Azt hallottam, kisangyalom,
+[G]véled esett [Dm]el a [E]ló.
+[C]Kitörted a [Am]keze[Dm]det,
+[G]mivel [Am]ölelsz [Dm]enge[E]met?
+[Am]Így hát, kedves kisangyalom,
+[G]nem lehetek [Dm]a ti[E]ed.
+
+[2. versszak]
+Amott láttam az ég alatt
+egy madarat repülni,
+De szeretnék a rózsámnak
+egy levelet küldeni.
+Repülj, madár, ha lehet,
+vidd el ezt a levelet,
+Mondd meg az én galambomnak,
+ne sirasson engemet.
+
+[3. versszak]
+Amoda le van egy erdő,
+jaj de nagyon messze van,
+Közepibe, közepibe
+két rozmaringbokor van.
+Egyik hajlik a vállamra,
+másik a babáméra,
+Így hát, kedves kisangyalom,
+tied leszek valaha.

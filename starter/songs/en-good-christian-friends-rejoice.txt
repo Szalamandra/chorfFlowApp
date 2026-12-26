@@ -1,0 +1,39 @@
+title: Good Christian Friends, Rejoice
+artist: German carol
+key: D
+time: 6/8
+capo: 3
+link: https://github.com/pathawks/Christmas-Songs
+note: Words: John Mason Neale, 1818–1866, altered.
+note: Music: 14th century German carol.
+note: With the capo on fret 3 it sounds in F.
+
+[Verse 1]
+Good [G/D]Christian [D]friends, rejoice
+With [G/D]heart, and [D]soul, and voice;[A]
+[D/F#]Give ye [A]heed to [D]what we [Bm]say:
+[Em/G]Jesus [A]Christ is [D]born today!
+[D/F#]Ox and [A]ass be[D]fore Him [Bm]bow,
+And [Em/G]he is [A]in the [D]manger now;
+[Bm/D]Christ is [A#dim/C#]born to[Bm]day![A]
+[D]Christ is [A7]born to[D]day!
+
+[Verse 2]
+Good [G/D]Christian [D]friends, rejoice
+With [G/D]heart, and [D]soul, and voice;[A]
+[D/F#]Now ye [A]hear of [D]endless [Bm]bliss;
+[Em/G]Jesus [A]Christ was [D]born for this!
+[D/F#]He hath [A]ope’d the [D]heav’nly [Bm]door,
+And [Em/G]we are [A]blest for[D]evermore;
+[Bm/D]Christ was [A#dim/C#]born for [Bm]this![A]
+[D]Christ was [A7]born for [D]this!
+
+[Verse 3]
+Good [G/D]Christian [D]friends, rejoice
+With [G/D]heart, and [D]soul, and voice;[A]
+[D/F#]Now ye [A]need not [D]fear the [Bm]grave;
+[Em/G]Jesus [A]Christ was [D]born to save!
+[D/F#]Calls you [A]one and [D]calls you [Bm]all,
+To [Em/G]gain His [A]ever[D]lasting hall;
+[Bm/D]Christ was [A#dim/C#]born to [Bm]save![A]
+[D]Christ was [A7]born to [D]save!

@@ -1,0 +1,31 @@
+title: Hej, Dunáról fúj a szél
+artist: Magyar népdal
+key: Dm
+time: 4/4
+link: https://znosti.hu/zene/1xu/gyak/hej_dunarol.pdf
+note: Traditional Hungarian folk song.
+note: The source has chords for the first two verses. The third is sung to the same melody.
+
+[1. versszak]
+[Dm]Hej, Dunáról fúj a szél,
+szegény embert mindig ér,
+Dunáról fúj a szél.
+[Gm]Ha Dunáról nem fúj[Dm]na,
+[Gm]ilyen hideg sem vol[Dm]na,
+[Gm]Dunáról [Dm]fúj a szél.
+
+[2. versszak]
+[Dm]Hej, Jancsika, Jancsika,
+miért nem nőttél nagyobbra,
+Dunáról fúj a szél.
+[Gm]Nőttél volna nagyobb[Dm]ra,
+[Gm]lettél volna kato[Dm]na,
+[Gm]Dunáról [Dm]fúj a szél.
+
+[3. versszak]
+Kályha vállán a cica,
+szeretsz-e még, Katica,
+Dunáról fúj a szél.
+Ha nem szeretsz, Katica,
+karmoljon meg a cica,
+Dunáról fúj a szél.

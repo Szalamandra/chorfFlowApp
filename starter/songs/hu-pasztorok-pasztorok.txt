@@ -1,0 +1,33 @@
+title: Pásztorok, pásztorok
+artist: Magyar karácsonyi ének
+key: C
+link: https://gitarkotta.com/pasztorok-pasztorok-karacsonyi-dalok-gitartab-es-akkordok/
+link: https://gitartab.hu/hu/tab/karacsonyi-dalok/pasztorok-pasztorok/54124
+note: Traditional Hungarian Christmas carol.
+note: Only the first verse has chords in the source. The other verses are sung to the same melody.
+note: The source places the chords only roughly, so check by ear where each change falls.
+note: The source gives no time signature, so 4/4 is only the app's default.
+
+[1. versszak]
+[C]Pásztorok, [Am]pásztorok [Dm]örven[G]dez[C]ve
+[G]sietnek Jézushoz [Am]Betle[D]hem[G]be.
+[F]Köszöntést [C]mondanak [Am]a kisded[Dm]nek,
+[C]kiváltságot [Am]hozott az [Dm]em[G]ber[C]nek.
+
+[2. versszak]
+Angyalok szózata minket is hív,
+értse meg ezt tehát minden hű szív:
+a kisded Jézuskát mi is áldjuk,
+mint a hív pásztorok, magasztaljuk.
+
+[3. versszak]
+Üdvöz légy, kis Jézus, reménységünk,
+aki a váltságot hoztad nékünk.
+Meghoztad az igaz hit világát,
+megnyitod Szentatyád mennyországát.
+
+[4. versszak]
+Dicsőség, imádás az Atyának,
+érettünk született szent Fiának,
+és a vigasztaló Szentléleknek:
+Szentháromságban az egy Istennek!

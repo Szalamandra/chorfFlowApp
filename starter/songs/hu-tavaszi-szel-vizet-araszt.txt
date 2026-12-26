@@ -1,0 +1,33 @@
+title: Tavaszi szél vizet áraszt
+artist: Magyar népdal
+key: C
+time: 4/4
+link: https://znosti.hu/zene/1xu/gyak/tavaszi_szelC.pdf
+link: https://gitarkotta.com/tavaszi-szel-vizet-araszt-nepdal-gitartab-es-akkordok/
+note: Traditional Hungarian folk song.
+note: Some versions play E instead of Em near the end.
+note: Only the first verse has chords in the source. The other verses are sung to the same melody.
+
+[1. versszak]
+[C]Tavaszi szél [G]vizet áraszt,
+[C]virá[G]gom, vi[C]rágom.
+[C]Minden madár [G]társat [Am]választ,
+[Dm]virá[Am]gom, [Em]vi[Am]rágom.
+
+[2. versszak]
+Hát én immár kit válasszak,
+virágom, virágom?
+Te engemet, én tégedet,
+virágom, virágom.
+
+[3. versszak]
+Zöld pántlika, könnyű gúnya,
+virágom, virágom,
+Mert azt a szél könnyen fújja,
+virágom, virágom.
+
+[4. versszak]
+De a fátyol nehéz ruha,
+virágom, virágom,
+Mert azt a bú hajtogatja,
+virágom, virágom.

@@ -1,0 +1,41 @@
+title: Silent Night
+artist: Joseph Mohr, Franz Gruber
+key: G
+time: 3/4
+capo: 3
+link: https://github.com/pathawks/Christmas-Songs
+note: Words: Joseph Mohr, 1818; English from C. L. Hutchins' Sunday School Hymnal, 1871.
+note: Music: Franz Gruber, 1818.
+note: With the capo on fret 3 it sounds in Bb.
+
+[German]
+[G]Stille Nacht, heilige Nacht,
+[D7]Alles schläft; [G]einsam wacht
+[C]Nur das traute [G]hochheilige Paar.
+[C]Holder Knabe im [G]lockigen Haar,
+[D]Schlaf in himmlischer [G]Ruh!
+Schlaf in [D7]himmlischer [G]Ruh!
+
+[Verse 1]
+[G]Silent night, holy night!
+[D7]All is calm, [G]all is bright
+[C]Round yon virgin [G]Mother and Child.
+[C]Holy Infant so [G]tender and mild,
+[D]Sleep in heavenly [G]peace,
+Sleep in [D7]heavenly [G]peace!
+
+[Verse 2]
+[G]Silent night, holy night!
+[D7]Shepherds quake [G]at the sight;
+[C]Glories stream from [G]heaven afar,
+[C]Heavenly hosts sing [G]alleluia,
+[D]Christ, the Savior is [G]born!
+Christ, the [D7]Savior is [G]born!
+
+[Verse 3]
+[G]Silent night, holy night!
+[D7]Son of God, [G]love’s pure light
+[C]Radiant beams from [G]Thy holy face,
+[C]With the dawn of re[G]deeming grace,
+[D]Jesus, Lord, at Thy [G]birth,
+Jesus, [D7]Lord, at Thy [G]birth.
