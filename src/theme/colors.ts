@@ -78,6 +78,9 @@ export const paperGuitar = { fretboard: paper.background, ivory: paper.text, ebo
 /** The gold is lighter here, so that a marked key differs from the black ones on a printer without colours. */
 export const paperPiano = { ...paperGuitar, ivory: paper.background, gold: '#E9A93A', onGold: paper.text } as const;
 
+/** A guitar tab on paper. */
+export const paperTab = { number: paper.text, string: paper.textSecondary, name: paper.textSecondary, mark: paper.chord } as const;
+
 /** The instrument drawings look the same on both themes. */
 export const instrumentColors = {
   fretboard: '#3B2A1E',

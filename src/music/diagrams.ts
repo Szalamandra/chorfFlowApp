@@ -11,13 +11,13 @@ export type DiagramColors = InstrumentColors & {
 /** `ratio` is the width divided by the height. */
 export type Drawing = { svg: string; ratio: number };
 
-const svg = (width: number, height: number, parts: string[]): Drawing => ({
+export const svg = (width: number, height: number, parts: string[]): Drawing => ({
   svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">${parts.join('')}</svg>`,
   ratio: width / height,
 });
 const rect = (x: number, y: number, width: number, height: number, fill: string, more = '') =>
   `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="${fill}" ${more}/>`;
-const line = (x1: number, y1: number, x2: number, y2: number, stroke: string, width: number) =>
+export const line = (x1: number, y1: number, x2: number, y2: number, stroke: string, width: number) =>
   `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${width}"/>`;
 /** Text around the middle of (x, y). Android's SVG has no vertical centring, so the baseline is moved instead. */
 const label = (x: number, y: number, size: number, fill: string, text: string) =>

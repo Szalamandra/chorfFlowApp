@@ -59,6 +59,7 @@ export default function SongbookScreen() {
       <Stack.Screen options={{ title: 'Songbook' }} />
       <PdfPage
         view={null}
+        tabs
         load={() => loadSongs(chosen, title.trim() || NO_TITLE)}
         missing={library && chosen.length === 0 ? 'Choose the songs first.' : undefined}>
         {problem && <Note kind="danger">{problem}</Note>}

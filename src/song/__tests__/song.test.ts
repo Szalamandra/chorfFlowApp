@@ -57,8 +57,29 @@ describe('song schema', () => {
 describe('reading a stored song', () => {
   test('reports problems instead of throwing', () => {
     expect(readSong(lyricsSample)).toEqual({ status: 'ok', song: lyricsSample });
-    expect(readSong({ ...lyricsSample, schemaVersion: 2 })).toEqual({ status: 'newer', version: 2 });
+    expect(readSong({ ...lyricsSample, schemaVersion: 3 })).toEqual({ status: 'newer', version: 3 });
     for (const bad of [null, 'text', [], {}, { schemaVersion: 0 }, { schemaVersion: 1 }]) expect(readSong(bad).status).toBe('invalid');
+  });
+
+  test('a song of version 1 is read unchanged, apart from its version', () => {
+    for (const sample of [lyricsSample, instrumentalSample]) {
+      const stored = JSON.stringify({ ...sample, schemaVersion: 1 });
+      expect(readSong(JSON.parse(stored))).toEqual({ status: 'ok', song: { ...sample, schemaVersion: 2 } });
+    }
+  });
+
+  test('a note can be joined to the one before it, as a slur or a slide', () => {
+    const song = copyTab();
+    const tab = song.sections[0]?.blocks[0];
+    if (tab?.type !== 'tab') throw new Error('The sample has no tab.');
+    const note = tab.measures[0]?.notes[1];
+    if (!note) throw new Error('The sample has no note.');
+    for (const link of ['slur', 'slide'] as const) {
+      note.link = link;
+      expect(readSong(JSON.parse(JSON.stringify(song)))).toEqual({ status: 'ok', song });
+    }
+    note.link = 'bend' as never;
+    expect(readSong(song).status).toBe('invalid');
   });
 
   test('upgrades one version at a time without changing the original', () => {

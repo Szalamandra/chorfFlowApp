@@ -23,6 +23,7 @@ description: Check a ChordFlow screen in the browser preview by clicking, typing
 - The song database can be open in only one tab per browser. This tool uses its own browser profile, so it doesn't clash with the user's open tab.
 - Type into fields by their accessibility label: `fill:Title=text`. `click:` finds an element by its text or its accessibility label.
 - To test typing, `click:` a line and use `type:` and `key:`, which press real keys. In the editor every word is an element of its own, so click one word, not the whole line.
+- The grid of the tab editor has no texts to click. Use `tap:bar-1@60,20`: 60 to the right and 20 down from the corner of that bar. A place is 40 wide and 44 high. Only bars near the screen exist, so go to one with `click:Bar 9` first.
 - The library draws only the songs near the screen. Use `fill:Search songs=` before clicking a song.
 - To measure something, such as speed or the place of a line, write a small script in the session's temporary folder and run it in the page with `eval:<file>`. It can return a promise.
 - The browser reports when an element changes size, but not when it only moves. Don't rely on `y` from `onLayout`.

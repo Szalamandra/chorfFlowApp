@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { backupReminder } from '@/backup/reminder';
 import { Button } from '@/components/button';
+import { ChoiceRow } from '@/components/choice-row';
 import { Note } from '@/components/note';
 import { Sheet } from '@/components/sheet';
 import { formatKey } from '@/music/chord';
@@ -17,6 +18,7 @@ import type { SongSummary } from '@/storage/song-repository';
 import { themed, useColors } from '@/theme';
 
 type Library = { songs: SongSummary[]; reminder: string | null };
+type Filter = 'all' | SongSummary['kind'];
 type Open = { song: SongSummary; step: 'menu' | 'delete' } | null;
 
 async function loadLibrary(): Promise<Library> {
@@ -42,6 +44,7 @@ export default function LibraryScreen() {
   const { chordNaming } = useSettings().settings;
   const [library, setLibrary] = useState<Library | null>(null);
   const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<Open>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -56,7 +59,10 @@ export default function LibraryScreen() {
     work.catch((error: unknown) => setProblem(message(error))).finally(refresh);
   };
 
-  const found = library ? searchSongs(library.songs, query) : [];
+  const songs = library?.songs ?? [];
+  // The filter only shows while there is something to choose from.
+  const mixed = new Set(songs.map(({ kind }) => kind)).size > 1;
+  const found = searchSongs(songs, query).filter((song) => !mixed || filter === 'all' || song.kind === filter);
   const empty = library !== null && library.songs.length === 0;
 
   return (
@@ -90,6 +96,21 @@ export default function LibraryScreen() {
           autoCorrect={false}
           returnKeyType="search"
         />
+      )}
+      {mixed && (
+        <View style={styles.filter}>
+          <ChoiceRow
+            label="Type of song"
+            hideLabel
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'lyrics', label: 'With lyrics' },
+              { value: 'instrumental', label: 'Instrumental' },
+            ]}
+          />
+        </View>
       )}
       {problem && <View style={styles.notice}><Note kind="danger">{problem}</Note></View>}
 
@@ -176,6 +197,7 @@ const useStyles = themed((c) => ({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   brandName: { color: c.text, fontSize: 21, fontWeight: '700' },
   search: { minHeight: 52, marginHorizontal: 16, marginTop: 8, marginBottom: 4, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, color: c.text, fontSize: 17 },
+  filter: { paddingHorizontal: 16, paddingVertical: 4 },
   notice: { paddingHorizontal: 20, paddingVertical: 8 },
   list: { padding: 16, paddingTop: 8, gap: 10, flexGrow: 1 },
   reminder: { padding: 16, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: c.accentText },

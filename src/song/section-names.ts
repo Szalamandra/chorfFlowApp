@@ -19,5 +19,6 @@ export function sectionNames(song: SongDoc, sectionId: string): string[] {
 export function describeSection({ label, blocks }: Section): string {
   if (label.trim()) return label.trim();
   const words = blocks.flatMap((block) => (block.type === 'lyric' && block.text.trim() ? [block.text.trim()] : []))[0];
-  return words ? `“${words}”` : 'Section without words';
+  if (words) return `“${words}”`;
+  return blocks.some((block) => block.type === 'tab') ? 'Section with a guitar tab' : 'Section without words';
 }

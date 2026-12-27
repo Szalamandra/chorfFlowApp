@@ -3,14 +3,14 @@
 import { formatKey, formatNote, type ChordNaming } from '@/music/chord';
 import { chordNotes } from '@/music/chord-notes';
 import { drawGuitar, drawPiano, pianoKeys } from '@/music/diagrams';
-import { countLetters } from '@/music/graphemes';
 import { guitarShapes } from '@/music/guitar-shapes';
 import { CHORD_SCALE, layoutLine } from '@/music/layout';
+import { drawTabRow, layoutTab } from '@/music/tab-layout';
+import { stringNames, tuningNote } from '@/music/tunings';
 import type { Instrument, PdfPrefs } from '@/settings/prefs';
-import { isTabLine } from '@/song/import-text';
-import type { Chord, SongDoc } from '@/song/schema';
-import { showSong, songFacts, type ShownLine, type ShownSong } from '@/song/shown';
-import { paper, paperGuitar, paperPiano } from '@/theme/colors';
+import type { Chord, SongDoc, TabBlock } from '@/song/schema';
+import { shownItems, showSong, songFacts, TABS_IN_OWN_KEY, typedTabSize, type ShownLine, type ShownSection, type ShownSong } from '@/song/shown';
+import { paper, paperGuitar, paperPiano, paperTab } from '@/theme/colors';
 
 import { printedView, type PdfChoice, type PdfView } from './content';
 import { LOGO } from './logo';
@@ -29,10 +29,12 @@ export type PdfRequest = {
 const SIZES = { a4: [595, 842], letter: [612, 792] } as const;
 const MARGIN = { top: 42, side: 42, bottom: 50 };
 const COLUMN_GAP = 26;
-/** The width of a letter in Android's and Windows' fixed-width fonts, compared with the text size. */
-const FIXED_WIDTH = 0.602;
+/** The size of the fret numbers of a tab, compared with the words. */
+const FRET_SCALE = 0.75;
 /** A section with more lines than this may continue on the next page. */
 const KEEP_TOGETHER = 8;
+/** A row of a tab is about as high as this many lines. */
+const TAB_ROW_LINES = 3;
 
 export function pageSize({ paper: size, sideways }: Pick<PdfPrefs, 'paper' | 'sideways'>): { width: number; height: number } {
   const [short, long] = SIZES[size];
@@ -59,32 +61,26 @@ function lyricLine({ text, chords }: ShownLine): string {
   return `<div class="line${text.trim() === '' && chords.length > 0 ? ' chords-only' : ''}">${words.join('')}&#8203;</div>`;
 }
 
-const isTab = ({ text, chords }: ShownLine) => chords.length === 0 && isTabLine(text);
+type Printed = { html: string; lines: number };
 
-/** The lines of a section, with the strings of a tab together in one block. */
-function sectionLines(lines: readonly ShownLine[], tabSize: number): string {
-  const parts: string[] = [];
-  let tab: string[] = [];
-  const closeTab = () => {
-    if (tab.length > 0) parts.push(`<pre style="font-size:${tabSize}pt">${tab.map(html).join('\n')}</pre>`);
-    tab = [];
-  };
-  for (const line of lines) {
-    if (isTab(line)) {
-      tab.push(line.text);
-      continue;
-    }
-    closeTab();
-    parts.push(lyricLine(line));
-  }
-  closeTab();
-  return parts.join('\n');
+function tabRows(tab: TabBlock, { naming, page }: PdfRequest, column: number): Printed {
+  const note = tuningNote(tab.tuning, naming);
+  const rows = layoutTab(tab, column, page.fontSize * FRET_SCALE).map((row, i) => {
+    const { svg } = drawTabRow(row, stringNames(tab.tuning, naming), paperTab);
+    const picture = svg.replace('<svg ', `<svg style="width:${(row.width * row.scale).toFixed(1)}pt" `);
+    return `<div class="line tab">${i === 0 && note ? `<p>${html(note)}</p>` : ''}${picture}</div>`;
+  });
+  return { html: rows.join('\n'), lines: rows.length * TAB_ROW_LINES };
 }
 
-/** Tabs are a little smaller than the words, and small enough for the longest one to fit the column. */
-function tabFontSize(sections: ShownSong['sections'], fontSize: number, columnWidth: number): number {
-  const longest = Math.max(1, ...sections.flatMap(({ lines }) => lines.filter(isTab).map(({ text }) => countLetters(text))));
-  return Math.floor(Math.min(fontSize * 0.9, columnWidth / (longest * FIXED_WIDTH)) * 100) / 100;
+/** The lines of a section, with the strings of a typed tab together in one block. */
+function sectionLines(lines: ShownSection['lines'], request: PdfRequest, column: number, typedSize: number): Printed {
+  const parts = shownItems(lines).map((item): Printed => {
+    if (item.kind === 'words') return { html: lyricLine(item.line), lines: 1 };
+    if (item.kind === 'tab') return tabRows(item.tab, request, column);
+    return { html: `<pre style="font-size:${typedSize}pt">${item.lines.map(({ text }) => html(text)).join('\n')}</pre>`, lines: item.lines.length };
+  });
+  return { html: parts.map((part) => part.html).join('\n'), lines: parts.reduce((sum, part) => sum + part.lines, 0) };
 }
 
 function chordCard(name: string, chord: Chord, instrument: Instrument, naming: ChordNaming, large: boolean): string {
@@ -103,7 +99,8 @@ function chordCard(name: string, chord: Chord, instrument: Instrument, naming: C
 
 type Prepared = PrintedSong & { shown: ShownSong; number: number | null };
 
-function songPages({ song, view, shown, number }: Prepared, index: number, { choice, page, naming }: PdfRequest, logo: boolean): string {
+function songPages({ song, view, shown, number }: Prepared, index: number, request: PdfRequest, logo: boolean): string {
+  const { choice, page, naming } = request;
   const { title, artist, notes } = song.meta;
   const facts = [
     ...(shown.key ? [`Key ${formatKey(shown.key, naming)}`] : []),
@@ -111,20 +108,22 @@ function songPages({ song, view, shown, number }: Prepared, index: number, { cho
   ];
   const { width } = pageSize(page);
   const column = (width - 2 * MARGIN.side - COLUMN_GAP * (page.columns - 1)) / page.columns;
-  const tabSize = tabFontSize(shown.sections, page.fontSize, column);
+  const typedSize = typedTabSize(shown.sections, page.fontSize, column);
 
   const sections = shown.sections.map(({ label, lines }, i) => {
     // The first section may always break, so that a title never stands alone on a page.
-    const keep = i > 0 && lines.length <= KEEP_TOGETHER;
+    const printed = sectionLines(lines, request, column, typedSize);
+    const keep = i > 0 && printed.lines <= KEEP_TOGETHER;
     const name = label === null ? '' : `<h2>${html(label)}</h2>`;
-    return `<section${keep ? ' class="keep"' : ''}>${name}${sectionLines(lines, tabSize)}</section>`;
+    return `<section${keep ? ' class="keep"' : ''}>${name}${printed.html}</section>`;
   });
   const cards = choice.diagrams === 'top' ? [...shown.chords].map(([name, chord]) => chordCard(name, chord.shown, view.instrument, naming, false)) : [];
 
   return `<article style="page: song${index}">
 <header>${logo ? '<div class="logo"></div>' : ''}<h1>${number === null ? '' : `${number}. `}${html(title)}</h1>
 ${choice.details && artist ? `<p class="artist">${html(artist)}</p>` : ''}
-${facts.length > 0 ? `<p>${html(facts.join(', '))}</p>` : ''}</header>
+${facts.length > 0 ? `<p>${html(facts.join(', '))}</p>` : ''}
+${shown.tabsInOwnKey ? `<p>${TABS_IN_OWN_KEY}</p>` : ''}</header>
 ${cards.length > 0 ? `<div class="cards">${cards.join('')}</div>` : ''}
 <div class="columns">${sections.join('\n')}
 ${choice.details && notes.trim() !== '' ? `<section class="notes">${html(notes.trim())}</section>` : ''}</div>
@@ -211,6 +210,9 @@ export function pdfHtml(request: PdfRequest): string {
   .lyric i { font-style: normal; white-space: pre-wrap; }
   .lyric u { flex: 1; align-self: stretch; position: relative; overflow: hidden; }
   .lyric u::before { content: ''; position: absolute; top: 50%; left: 1.5pt; right: 1.5pt; border-top: 0.8pt solid ${paper.textSecondary}; }
+  .tab { white-space: normal; line-height: 1.2; margin-bottom: ${page.fontSize * 0.6}pt; }
+  .tab svg { display: block; }
+  .tab p { margin: 0 0 3pt; }
   pre { font-family: monospace; line-height: 1.25; margin: 0 0 ${page.fontSize * 0.5}pt; white-space: pre; }
   .notes { white-space: pre-wrap; font-size: 10pt; color: ${paper.textSecondary}; border-top: 0.6pt solid ${paper.border}; padding-top: 6pt; }
   .cards { display: flex; flex-wrap: wrap; gap: 8pt 10pt; margin-bottom: 14pt; }

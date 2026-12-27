@@ -16,7 +16,7 @@ import type { SongViewPrefs } from '@/settings/prefs';
 import { useSettings } from '@/settings/settings-context';
 import type { Chord } from '@/song/schema';
 import { showSong } from '@/song/shown';
-import { shownShift, viewOf, withView, type ViewName } from '@/song/view';
+import { hasTab, shownShift, viewOf, withView, type ViewName } from '@/song/view';
 import { getStorage } from '@/storage/expo-database';
 import { useSong } from '@/storage/use-song';
 import { themed } from '@/theme';
@@ -61,6 +61,8 @@ export default function SongScreen() {
   const shown = createTransposer(song, shownShift(capo, view));
   const heading = [shown.key && `Key ${formatKey(shown.key, naming)}`, (transpose !== 0 || !shown.key) && formatTones(transpose)].filter(Boolean).join(', ');
 
+  /** A song with only tabs has nothing for the three views to choose from. */
+  const hasLines = song.sections.some(({ blocks }) => blocks.some(({ type }) => type === 'lyric')) || !hasTab(song);
   const canPractise = showSong(song, view, naming).sections.some(({ lines }) => lines.length > 0);
 
   const edit = () => router.push({ pathname: '/edit/[id]', params: { id } });
@@ -101,17 +103,19 @@ export default function SongScreen() {
             />
           ))}
         </View>
-        <ChoiceRow<ViewName | 'custom'>
-          label="View"
-          hideLabel
-          value={viewOf(layers) ?? 'custom'}
-          onChange={(next) => next !== 'custom' && changeView({ ...view, layers: withView(layers, next) })}
-          options={[
-            { value: 'lyrics', label: 'Lyrics' },
-            { value: 'chords', label: 'Chords' },
-            { value: 'diagrams', label: 'Diagrams' },
-          ]}
-        />
+        {hasLines && (
+          <ChoiceRow<ViewName | 'custom'>
+            label="View"
+            hideLabel
+            value={viewOf(layers, hasTab(song)) ?? 'custom'}
+            onChange={(next) => next !== 'custom' && changeView({ ...view, layers: withView(layers, next) })}
+            options={[
+              { value: 'lyrics', label: 'Lyrics' },
+              { value: 'chords', label: 'Chords' },
+              { value: 'diagrams', label: 'Diagrams' },
+            ]}
+          />
+        )}
         <Button small label="Display" onPress={() => setOpen({ panel: 'display' })} />
       </View>
 
@@ -121,7 +125,7 @@ export default function SongScreen() {
           view={view}
           naming={naming}
           onChord={(chord) => setOpen({ panel: 'chord', chord })}
-          onAddWords={edit}
+          onStart={edit}
         />
       </ScrollView>
 
@@ -131,7 +135,7 @@ export default function SongScreen() {
         </View>
       )}
 
-      {open?.panel === 'display' && <DisplaySheet view={view} onChange={changeView} onClose={() => setOpen(null)} />}
+      {open?.panel === 'display' && <DisplaySheet view={view} tabs={hasTab(song)} onChange={changeView} onClose={() => setOpen(null)} />}
       {open?.panel === 'chord' && (
         <ChordSheet
           chord={shown.chord(open.chord)}

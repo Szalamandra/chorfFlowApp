@@ -2,12 +2,13 @@ import { randomUUID } from 'expo-crypto';
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 
-import { MusicFields, NameFields } from '@/components/details-fields';
+import { KindCards, MusicFields, NameFields } from '@/components/details-fields';
 import { FormPage } from '@/components/form-page';
 import { PastedText, readPasted, type Pasted } from '@/components/pasted-text';
 import { DEFAULT_VIEW } from '@/settings/prefs';
 import { useSettings } from '@/settings/settings-context';
 import { createSong, EMPTY_FORM, readDetails, type DetailsProblems } from '@/song/details';
+import { newTab } from '@/song/edit-tab';
 import { getStorage } from '@/storage/expo-database';
 
 export default function NewSongScreen() {
@@ -17,14 +18,17 @@ export default function NewSongScreen() {
   const [problems, setProblems] = useState<DetailsProblems>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [pasted, setPasted] = useState<Pasted>({ text: '', naming: chordNaming, roles: new Map() });
-  const [savedId, setSavedId] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{ id: string; tab: string | null } | null>(null);
 
   // Leaving waits until the page knows that everything is saved, so it doesn't ask about unsaved text.
   useEffect(() => {
-    if (savedId) router.replace({ pathname: '/song/[id]', params: { id: savedId } });
-  }, [savedId, router]);
+    if (!saved) return;
+    const { id, tab } = saved;
+    router.replace({ pathname: '/song/[id]', params: { id } });
+    if (tab) router.push({ pathname: '/tab/[id]', params: { id, tab } });
+  }, [saved, router]);
 
-  const unsaved = !savedId && (pasted.text.trim() !== '' || JSON.stringify(form) !== JSON.stringify(EMPTY_FORM));
+  const unsaved = !saved && (pasted.text.trim() !== '' || JSON.stringify(form) !== JSON.stringify(EMPTY_FORM));
 
   const save = () => {
     const read = readDetails(form, chordNaming);
@@ -33,10 +37,12 @@ export default function NewSongScreen() {
       setFailure(Object.values(read.problems)[0] ?? null);
       return;
     }
-    const song = createSong(randomUUID(), read.details, readPasted(pasted, randomUUID).sections);
+    const tab = form.kind === 'instrumental' ? newTab(read.details.timeSignature, randomUUID) : null;
+    const sections = readPasted(pasted, randomUUID).sections;
+    const song = createSong(randomUUID(), read.details, tab ? [...sections, { id: randomUUID(), label: '', blocks: [tab] }] : sections);
     getStorage()
       .then(({ songs }) => songs.add(song, DEFAULT_VIEW))
-      .then(() => setSavedId(song.id))
+      .then(() => setSaved({ id: song.id, tab: tab?.id ?? null }))
       .catch((error: unknown) => setFailure(`Not saved: ${error instanceof Error ? error.message : String(error)}`));
   };
   const change = (changes: Partial<typeof form>) => {
@@ -48,8 +54,10 @@ export default function NewSongScreen() {
   return (
     <FormPage save="Save song" onSave={save} problem={failure} unsaved={unsaved}>
       <Stack.Screen options={{ title: 'New song' }} />
+      <KindCards form={form} onChange={change} />
       <NameFields form={form} problems={problems} onChange={change} />
-      <PastedText pasted={pasted} onChange={setPasted} />
+      {/* Text that was pasted before the choice stays, so it can't disappear unseen. */}
+      {(form.kind === 'lyrics' || pasted.text.trim() !== '') && <PastedText pasted={pasted} onChange={setPasted} />}
       <MusicFields form={form} problems={problems} onChange={change} />
     </FormPage>
   );

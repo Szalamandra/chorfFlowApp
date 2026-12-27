@@ -1,11 +1,13 @@
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { useSettings } from '@/settings/settings-context';
 import type { DetailsForm, DetailsProblems } from '@/song/details';
-import { themed } from '@/theme';
+import { themed, useColors } from '@/theme';
 
 import { Button } from './button';
+import { ChoiceRow } from './choice-row';
 import { Field } from './field';
+import { Icon } from './icon';
 
 type Props = {
   form: DetailsForm;
@@ -13,7 +15,43 @@ type Props = {
   onChange: (changes: Partial<DetailsForm>) => void;
 };
 
-/** Title and artist, shown first. */
+const KINDS = [
+  { kind: 'lyrics', name: 'With lyrics', about: 'Words with chords. You can add guitar tabs too.' },
+  { kind: 'instrumental', name: 'Instrumental', about: 'Starts with an empty guitar tab.' },
+] as const;
+
+/** The first choice for a new song. */
+export function KindCards({ form, onChange }: Omit<Props, 'problems'>) {
+  const styles = useStyles();
+  const { accentText } = useColors();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel="Type of song" style={styles.cards}>
+      {KINDS.map(({ kind, name, about }) => {
+        const chosen = form.kind === kind;
+        return (
+          <Pressable
+            key={kind}
+            accessibilityRole="radio"
+            accessibilityLabel={name}
+            accessibilityState={{ checked: chosen }}
+            style={[styles.card, chosen && styles.chosen]}
+            onPress={() => onChange({ kind })}>
+            <Icon name={kind === 'lyrics' ? 'words' : 'guitar'} size={34} color={accentText} />
+            <Text style={styles.cardName}>{name}</Text>
+            <Text style={styles.about}>{about}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** The type of a song that exists already. */
+export function KindField({ form, onChange }: Omit<Props, 'problems'>) {
+  return <ChoiceRow label="Type" value={form.kind} onChange={(kind) => onChange({ kind })} options={KINDS.map(({ kind, name }) => ({ value: kind, label: name }))} />;
+}
+
+/** Title and artist. */
 export function NameFields({ form, problems, onChange }: Props) {
   return (
     <>
@@ -75,6 +113,11 @@ export function MusicFields({ form, problems, onChange, keyHelp }: Props & { key
 }
 
 const useStyles = themed((c) => ({
+  cards: { flexDirection: 'row', gap: 10 },
+  card: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 16, paddingHorizontal: 10, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
+  chosen: { borderColor: c.accentText, backgroundColor: c.surfaceRaised },
+  cardName: { color: c.text, fontSize: 17, fontWeight: '700' },
+  about: { color: c.textSecondary, fontSize: 14, lineHeight: 19, textAlign: 'center' },
   columns: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
   column: { flexGrow: 1, flexBasis: 100 },
   group: { gap: 6 },

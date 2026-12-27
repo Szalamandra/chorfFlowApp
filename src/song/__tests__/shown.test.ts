@@ -2,7 +2,7 @@
 import { DEFAULT_VIEW, type Instrument, type Layers } from '@/settings/prefs';
 import { instrumentalSample, lineFromMarkup, lyricsSample } from '@/song/samples';
 import type { Chord, LyricLine, SongDoc } from '@/song/schema';
-import { showSong } from '@/song/shown';
+import { shownItems, showSong, whyEmpty } from '@/song/shown';
 
 const mark: LyricLine = {
   type: 'lyric',
@@ -89,17 +89,55 @@ describe('showSong: layers', () => {
     const sections = [{ ...song.sections[0]!, blocks: [mark] }, song.sections[2]!];
     expect(showSong({ ...song, sections }, view({ lyrics: false, chords: false }), 'english').sections).toEqual([]);  });
 
-  test('tab and piano blocks are not shown yet', () => {
-    const shown = showSong(instrumentalSample, view(), 'english');
-    expect(shown.sections).toEqual([section('s1', 'Theme')]);
-    expect(shown.chords.size).toBe(0);
+  test('a tab is shown on the Guitar side, and piano notes are not shown yet', () => {
+    const tab = instrumentalSample.sections[0]?.blocks[0];
+    const shown = (layers: Partial<Layers> = {}, instrument: Instrument = 'guitar') => showSong(instrumentalSample, view(layers, 0, instrument), 'english');
+    const theme = { id: 's1', label: 'Theme', lines: [{ id: 's1-t', tab }] };
+    expect(shown().sections).toEqual([theme]);
+    expect(shown().chords.size).toBe(0);
+    // "A section name is shown when lyrics or chords are shown, or when its section has a tab that is shown."
+    expect(shown({ lyrics: false, chords: false }).sections).toEqual([theme]);
+    expect(shown({ lyrics: false, chords: false, tabs: false }).sections).toEqual([]);
+    expect(shown({ tabs: false }).sections).toEqual([{ ...theme, lines: [] }]);
+    expect(shown({}, 'piano').sections).toEqual([{ ...theme, lines: [] }]);
+  });
+
+  test('the page says that tabs stay in their own key only when the chords have moved', () => {
+    const moved = (transpose: number, layers: Partial<Layers> = {}, instrument: Instrument = 'guitar') =>
+      showSong(instrumentalSample, view(layers, transpose, instrument), 'english').tabsInOwnKey;
+    expect([moved(0), moved(2), moved(-1), moved(2, { tabs: false }), moved(2, {}, 'piano')]).toEqual([false, true, true, false, false]);
+    expect(showSong(lyricsSample, view({}, 2), 'english').tabsInOwnKey).toBe(false);
+  });
+
+  test('an empty page says why', () => {
+    const why = (song: SongDoc, layers: Partial<Layers> = {}, instrument: Instrument = 'guitar') =>
+      whyEmpty(song, showSong(song, view(layers, 0, instrument), 'english'), view(layers, 0, instrument));
+    expect(why(lyricsSample)).toBeNull();
+    expect(why(instrumentalSample)).toBeNull();
+    expect(why(instrumentalSample, {}, 'piano')).toMatch(/choose Guitar/);
+    expect(why(instrumentalSample, { tabs: false })).toMatch(/hidden/);
+    expect(why(lyricsSample, { lyrics: false, chords: false }, 'piano')).toMatch(/hidden/);
+    expect(why({ ...lyricsSample, sections: [] })).toMatch(/no words/);
+    expect(why({ ...instrumentalSample, sections: [] })).toMatch(/no notes/);
+  });
+
+  test('neighbouring lines of a typed tab stand together, and a line with a chord is not a tab', () => {
+    const line = (id: string, text: string, chords: { at: number; name: string }[] = []) => ({ id, text, chords });
+    const [e, b, g] = [line('1', 'e|--0--|'), line('2', 'B|--1--|'), line('4', 'G|--2--|')];
+    const [words, chorded] = [line('3', 'words'), line('5', 'D|--2--|', [{ at: 0, name: 'Am' }])];
+    expect(shownItems([e, b, words, g, chorded])).toEqual([
+      { id: '1', kind: 'typed', lines: [e, b] },
+      { id: '3', kind: 'words', line: words },
+      { id: '4', kind: 'typed', lines: [g] },
+      { id: '5', kind: 'words', line: chorded },
+    ]);
   });
 });
 
 describe('showSong: transpose, capo and naming', () => {
   const names = (transpose: number, instrument: Instrument, naming: 'english' | 'hungarian' = 'english') =>
     showSong(song, view({}, transpose, instrument), naming).sections.flatMap((s) =>
-      s.lines.flatMap((l) => l.chords.map((c) => c.name)),
+      s.lines.flatMap((l) => ('tab' in l ? [] : l.chords).map((c) => c.name)),
     );
 
   // In order: G, D/F#, N.C., G, Em, D.

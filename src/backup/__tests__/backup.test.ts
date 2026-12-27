@@ -3,7 +3,7 @@ import { readBackup, writeBackup, type Backup, type BackupSong } from '@/backup/
 import { planRestore, type LibrarySong, type RestorePlan } from '@/backup/plan-restore';
 import { DEFAULT_PREFS, DEFAULT_VIEW, type SongViewPrefs } from '@/settings/prefs';
 import { instrumentalSample, lyricsSample } from '@/song/samples';
-import type { SongDoc } from '@/song/schema';
+import { SCHEMA_VERSION, type SongDoc } from '@/song/schema';
 
 import starter from '../../../starter/chordflow-starter-library.json';
 
@@ -113,7 +113,7 @@ describe('backup file', () => {
 
   test('a file with a song from a newer app version is refused as a whole', () => {
     const file = fileJson();
-    file.songs[1].song.schemaVersion = 2;
+    file.songs[1].song.schemaVersion = SCHEMA_VERSION + 1;
     expect(readBackup(JSON.stringify(file))).toEqual({ status: 'newer' });
   });
 

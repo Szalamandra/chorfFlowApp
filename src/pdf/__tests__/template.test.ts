@@ -80,7 +80,7 @@ type Page = Parameters<typeof pdfHtml>[0]['page'];
 
 let made = 0;
 const song = (meta: Partial<SongDoc['meta']> & { title: string }, ...parts: Part[]): SongDoc => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: `00000000-0000-4000-8000-${String(++made).padStart(12, '0')}`,
   meta: { kind: 'lyrics', timeSignature: { beats: 4, unit: 4 }, capo: 0, links: [], notes: '', ...meta },
   sections: parts.map(([label, ...lines], s) => ({
@@ -96,7 +96,7 @@ const viewOf = (instrument: Instrument = 'guitar', transpose = 0, layers: Partia
   instrument,
 });
 
-const choose = (more: Partial<PdfChoice> = {}): PdfChoice => ({ content: 'screen', details: true, labels: true, diagrams: 'off', ...more });
+const choose = (more: Partial<PdfChoice> = {}): PdfChoice => ({ content: 'screen', details: true, labels: true, tabs: true, diagrams: 'off', ...more });
 
 const PAGE: Page = { paper: 'a4', sideways: false, columns: 1, fontSize: 12 };
 
@@ -295,6 +295,10 @@ describe('pdfHtml: all text is escaped', () => {
   });
 });
 
+const pages = (['a4', 'letter'] as const).flatMap((paper) =>
+  [false, true].flatMap((sideways) => ([1, 2] as const).map((columns) => ({ paper, sideways, columns }))),
+);
+
 describe('pdfHtml: tab lines', () => {
   const TOP = 'e|--0---2--|  x2';
   const SECOND = 'B|--1---3--|';
@@ -338,9 +342,6 @@ describe('pdfHtml: tab lines', () => {
     expect(tabs(articles(html)[2] ?? '')).toEqual(tabs(one(short)));
   });
 
-  const pages = (['a4', 'letter'] as const).flatMap((paper) =>
-    [false, true].flatMap((sideways) => ([1, 2] as const).map((columns) => ({ paper, sideways, columns }))),
-  );
   const SIDES = { a4: [595, 842], letter: [612, 792] } as const;
 
   test.each(pages)('the longest tab line fits: $paper, sideways $sideways, $columns column(s)', ({ paper, sideways, columns }) => {
@@ -539,5 +540,66 @@ describe('pdfHtml: the song document is not changed', () => {
     book([onScreen(doc, view), onScreen(other, view)], choice);
 
     expect({ doc, other, view, choice }).toEqual(before);
+  });
+});
+
+describe('pdfHtml: guitar tabs', () => {
+  const EIGHTH = 240;
+  const bar = (id: string, notes: [string: number, fret: number][]) => ({
+    id,
+    notes: notes.map(([string, fret], i) => ({ id: `${id}-n${i}`, tick: i * EIGHTH, durationTicks: EIGHTH, string, fret })),
+  });
+  const tab = (bars: number, tuning = [64, 59, 55, 50, 45, 40]) => ({
+    type: 'tab' as const,
+    id: 'tab',
+    timeSignature: { beats: 4, unit: 4 as const },
+    tuning,
+    measures: Array.from({ length: bars }, (_, i) => bar(`b${i}`, [[6, 23], [5, 17], [4, 19]])),
+  });
+  const withTab = (bars = 8, tuning?: number[]): SongDoc => {
+    const base = song({ title: 'Riff' }, ['Verse', 'plain words'], ['Theme']);
+    return { ...base, sections: base.sections.map((section, i) => (i === 1 ? { ...section, blocks: [tab(bars, tuning)] } : section)) };
+  };
+  const rows = (html: string) => html.match(/<div class="line tab">/g)?.length ?? 0;
+  const drawn = (html: string) => [...html.matchAll(/<svg style="width:([\d.]+)pt"/g)].map(([, width]) => Number(width));
+
+  test('every fret number is printed once', () => {
+    expect((one(withTab()).match(/>23</g) ?? []).length).toBe(8);
+  });
+
+  test.each(pages)('no row is wider than its column: $paper, sideways $sideways, $columns column(s)', ({ paper, sideways, columns }) => {
+    const { width } = pageSize({ paper, sideways });
+    const column = (width - 84 - 26 * (columns - 1)) / columns;
+    for (const fontSize of [8, 12, 24]) {
+      const widths = drawn(one(withTab(), choose(), { page: { paper, sideways, columns, fontSize } }));
+      expect(widths.length).toBeGreaterThan(0);
+      expect(Math.max(...widths)).toBeLessThanOrEqual(column + 0.1);
+    }
+  });
+
+  test('"Guitar tab" shows only the tabs, with the names of their sections', () => {
+    const html = one(withTab(), choose({ content: 'tab' }));
+    expect(rows(html)).toBeGreaterThan(0);
+    expect(visible(html)).toContain('Theme');
+    expect(visible(html)).not.toMatch(/Verse|plain words/);
+  });
+
+  test('the switch and the Piano side leave the tabs out', () => {
+    expect(rows(one(withTab(), choose({ tabs: false })))).toBe(0);
+    expect(rows(one(withTab(), choose({ content: 'piano' })))).toBe(0);
+  });
+
+  test('an unusual tuning is named once, and moved chords say that the tab stays', () => {
+    const html = one(withTab(8, [64, 59, 55, 50, 45, 38]), choose(), { view: viewOf('guitar', 2) });
+    expect(visible(html).match(/Tuning: Drop D, D A D G B E/g)).toHaveLength(1);
+    expect(visible(html)).toContain('The guitar tabs stay in the key they were written in.');
+    expect(visible(one(withTab()))).not.toMatch(/Tuning|stay in the key/);
+  });
+
+  test('a section counts three lines for each row of a tab', () => {
+    const kept = (bars: number) => /<section class="keep"><h2>Theme/.test(one(withTab(bars)));
+    expect([rows(one(withTab(1))), kept(1)]).toEqual([1, true]);
+    expect(rows(one(withTab(30)))).toBeGreaterThan(2);
+    expect(kept(30)).toBe(false);
   });
 });

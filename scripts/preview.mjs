@@ -7,6 +7,7 @@
 // insert:<label>@<n>=<text>  type at position n in a field
 // type:<text>          type where the cursor is
 // key:<name>           press Enter, Backspace, Home, End, ArrowLeft or ArrowRight
+// tap:<id>@<x>,<y>     click inside the element with this testID, such as tap:bar-1@60,20 in the tab editor
 // reload               reload the page        shot:<file>          save a phone-sized screenshot
 // text                 print the page's text  expect:<text>        stop with an error if the text is missing
 // eval:<file>          run a script in the page and print what it returns, for measuring
@@ -182,6 +183,12 @@ try {
     size: async (value) => {
       await resize(...value.split('x').map(Number));
       await pause(300);
+    },
+    tap: async (value) => {
+      const [, id, x, y] = value.match(/^(.+)@(\d+),(\d+)$/) ?? [];
+      const corner = await until(`"${id}"`, () =>
+        evaluate(`(() => { const r = document.querySelector('[data-testid=${JSON.stringify(id)}]')?.getBoundingClientRect(); return r && { x: r.x, y: r.y }; })()`), 10_000);
+      await click({ x: corner.x + Number(x), y: corner.y + Number(y) });
     },
     wait: (ms) => pause(Number(ms)),
     shot: async (file) => {

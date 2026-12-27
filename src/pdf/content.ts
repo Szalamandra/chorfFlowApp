@@ -2,39 +2,42 @@
 import { splitLetters } from '@/music/graphemes';
 import type { PdfPrefs, SongbookPrefs, SongViewPrefs } from '@/settings/prefs';
 
-export type PdfContent = 'screen' | 'lyrics' | 'chords' | 'guitar' | 'piano';
+export type PdfContent = 'screen' | 'lyrics' | 'chords' | 'guitar' | 'tab' | 'piano';
 export type PdfChoice = {
   content: PdfContent;
   details: boolean;
   labels: boolean;
+  tabs: boolean;
   diagrams: 'off' | PdfPrefs['diagramsAt'];
 };
 export type PdfView = Pick<SongViewPrefs, 'layers' | 'transpose' | 'instrument'>;
 
 /** The choice a PDF starts with: like the song page, or for a songbook with details and labels, but without diagrams. */
 export function firstChoice(view: PdfView | null, diagramsAt: PdfPrefs['diagramsAt']): PdfChoice {
-  if (!view) return { content: 'screen', details: true, labels: true, diagrams: 'off' };
-  const { details, labels, diagrams } = view.layers;
-  return { content: 'screen', details, labels, diagrams: diagrams ? diagramsAt : 'off' };
+  if (!view) return { content: 'screen', details: true, labels: true, tabs: true, diagrams: 'off' };
+  const { details, labels, tabs, diagrams } = view.layers;
+  return { content: 'screen', details, labels, tabs, diagrams: diagrams ? diagramsAt : 'off' };
 }
 
-/** Changes the content, and with it the diagrams. */
+/** Changes the content, and with it the tabs and the diagrams. */
 export function withContent(choice: PdfChoice, content: PdfContent, view: PdfView | null, diagramsAt: PdfPrefs['diagramsAt']): PdfChoice {
   const on = content === 'screen' ? (view?.layers.diagrams ?? false) : content === 'guitar' || content === 'piano';
-  return { ...choice, content, diagrams: on ? diagramsAt : 'off' };
+  const tabs = content === 'screen' ? (view?.layers.tabs ?? true) : content !== 'lyrics' && content !== 'piano';
+  return { ...choice, content, tabs, diagrams: on ? diagramsAt : 'off' };
 }
 
 /** The view settings that a song is printed with. */
-export function printedView({ layers, transpose, instrument }: PdfView, { content, details, labels, diagrams }: PdfChoice): PdfView {
+export function printedView({ layers, transpose, instrument }: PdfView, { content, details, labels, tabs, diagrams }: PdfChoice): PdfView {
   return {
     transpose,
-    instrument: content === 'guitar' || content === 'piano' ? content : instrument,
+    instrument: content === 'tab' ? 'guitar' : content === 'guitar' || content === 'piano' ? content : instrument,
     layers: {
       details,
       labels,
+      tabs,
       diagrams: diagrams !== 'off',
-      lyrics: content === 'screen' ? layers.lyrics : true,
-      chords: content === 'screen' ? layers.chords : content !== 'lyrics',
+      lyrics: content === 'screen' ? layers.lyrics : content !== 'tab',
+      chords: content === 'screen' ? layers.chords : content !== 'lyrics' && content !== 'tab',
     },
   };
 }

@@ -2,7 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import { MusicFields, NameFields } from '@/components/details-fields';
+import { KindField, MusicFields, NameFields } from '@/components/details-fields';
 import { FormPage } from '@/components/form-page';
 import { Note } from '@/components/note';
 import { useSettings } from '@/settings/settings-context';
@@ -61,6 +61,7 @@ function EditDetails({ song }: { song: SongDoc }) {
     <FormPage save="Save details" onSave={save} problem={failure} unsaved={unsaved}>
       <Stack.Screen options={{ title: 'Song details' }} />
       <NameFields form={form} problems={problems} onChange={change} />
+      <KindField form={form} onChange={change} />
       <MusicFields form={form} problems={problems} onChange={change} keyHelp="A label only. The chords stay as they are." />
     </FormPage>
   );

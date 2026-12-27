@@ -1,7 +1,7 @@
 // Written from "Pasted text", "Chord position" and "Chords" in PLAN.md, not from the implementation.
 import { type ChordNaming, formatChord } from '@/music/chord';
 import { importText, type LineRole, usesHungarianNames } from '@/song/import-text';
-import { type Section, songSchema } from '@/song/schema';
+import { SCHEMA_VERSION, type Section, songSchema } from '@/song/schema';
 
 function run(text: string, naming: ChordNaming = 'english', roles?: [number, LineRole][]) {
   let count = 0;
@@ -377,7 +377,7 @@ describe('a whole song', () => {
     for (const value of ids) expect(value).toMatch(/^id-\d+$/);
 
     const result = songSchema.safeParse({
-      schemaVersion: 1,
+      schemaVersion: SCHEMA_VERSION,
       id: '123e4567-e89b-42d3-a456-426614174000',
       meta: {
         title: 'Paper Boats',

@@ -9,7 +9,10 @@ export type ReadResult =
 type Upgrade = (song: Record<string, unknown>) => Record<string, unknown>;
 
 /** The entry for version N turns a version N song into version N + 1. */
-const UPGRADES: Record<number, Upgrade> = {};
+const UPGRADES: Record<number, Upgrade> = {
+  // Version 2 allows marks between the notes of a tab. Older songs have none.
+  1: (song) => song,
+};
 
 /** Brings a stored song up to a version, without checking the result. */
 export function upgradeSong(

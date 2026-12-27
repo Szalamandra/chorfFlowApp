@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { countLetters } from '@/music/graphemes';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 export const TICKS_PER_QUARTER = 480;
 
 const id = z.string().min(1);
@@ -37,7 +37,15 @@ const tabBlockSchema = z.strictObject({
   measures: z.array(
     z.strictObject({
       id,
-      notes: z.array(z.strictObject({ ...timing, string: wholeNumber.min(1), fret: wholeNumber.min(0).max(24) })),
+      notes: z.array(
+        z.strictObject({
+          ...timing,
+          string: wholeNumber.min(1),
+          fret: wholeNumber.min(0).max(24),
+          /** How it follows the note before it on its string: as a hammer-on or pull-off, or as a slide. */
+          link: z.enum(['slur', 'slide']).optional(),
+        }),
+      ),
     }),
   ),
 });

@@ -7,12 +7,12 @@ import { shownShift, viewOf, withView, type ViewName } from '@/song/view';
 const BOOLS = [false, true];
 const VIEWS: ViewName[] = ['lyrics', 'chords', 'diagrams'];
 
-// "Lyrics shows the lyrics without chords and diagrams. Chords shows lyrics and chords
+// "Lyrics shows the lyrics without chords, tabs and diagrams. Chords shows lyrics and chords
 // without diagrams. Diagrams shows all three."
-const PARTS: Record<ViewName, { lyrics: boolean; chords: boolean; diagrams: boolean }> = {
-  lyrics: { lyrics: true, chords: false, diagrams: false },
-  chords: { lyrics: true, chords: true, diagrams: false },
-  diagrams: { lyrics: true, chords: true, diagrams: true },
+const PARTS: Record<ViewName, { lyrics: boolean; chords: boolean; tabs: boolean; diagrams: boolean }> = {
+  lyrics: { lyrics: true, chords: false, tabs: false, diagrams: false },
+  chords: { lyrics: true, chords: true, tabs: true, diagrams: false },
+  diagrams: { lyrics: true, chords: true, tabs: true, diagrams: true },
 };
 
 function allLayers(): Layers[] {
@@ -21,7 +21,8 @@ function allLayers(): Layers[] {
     for (const labels of BOOLS)
       for (const lyrics of BOOLS)
         for (const chords of BOOLS)
-          for (const diagrams of BOOLS) result.push({ details, labels, lyrics, chords, diagrams });
+          for (const tabs of BOOLS)
+            for (const diagrams of BOOLS) result.push({ details, labels, lyrics, chords, tabs, diagrams });
   return result;
 }
 
@@ -38,7 +39,9 @@ function expectedView(layers: Layers): ViewName | null {
 describe('views', () => {
   test('viewOf names the matching view, whatever details and labels are, or none', () => {
     for (const layers of allLayers()) {
-      expect({ layers, view: viewOf(layers) }).toEqual({ layers, view: expectedView(layers) });
+      expect({ layers, view: viewOf(layers, false) }).toEqual({ layers, view: expectedView(layers) });
+      const view = expectedView(layers);
+      expect(viewOf(layers, true)).toBe(view && PARTS[view].tabs === layers.tabs ? view : null);
     }
   });
 
@@ -48,7 +51,7 @@ describe('views', () => {
         const before = { ...layers };
         const after = withView(layers, view);
         expect(after).toEqual({ details: before.details, labels: before.labels, ...PARTS[view] });
-        expect(viewOf(after)).toBe(view);
+        expect(viewOf(after, true)).toBe(view);
         expect(layers).toEqual(before);
       }
     }
@@ -56,14 +59,14 @@ describe('views', () => {
 });
 
 describe('view settings', () => {
-  const layers: Layers = { details: true, labels: true, lyrics: true, chords: true, diagrams: false };
+  const layers: Layers = { details: true, labels: true, lyrics: true, chords: true, tabs: true, diagrams: false };
   const practice = { fontSize: 26, seconds: null };
   const defaults = { transpose: 0, fontSize: 20, instrument: 'guitar', layers, practice };
 
   test('a new song starts with Guitar and every layer on except the diagrams', () => {
     expect(songViewPrefsSchema.parse({})).toEqual(defaults);
     expect(DEFAULT_VIEW).toEqual(defaults);
-    expect(viewOf(DEFAULT_VIEW.layers)).toBe('chords');
+    expect(viewOf(DEFAULT_VIEW.layers, true)).toBe('chords');
   });
 
   test('an old stored value keeps its transpose and text size', () => {
@@ -71,8 +74,8 @@ describe('view settings', () => {
   });
 
   test('one damaged layer falls back alone', () => {
-    const stored = { details: false, labels: false, lyrics: false, chords: false, diagrams: true };
-    const keys = ['details', 'labels', 'lyrics', 'chords', 'diagrams'] as const;
+    const stored = { details: false, labels: false, lyrics: false, chords: false, tabs: false, diagrams: true };
+    const keys = ['details', 'labels', 'lyrics', 'chords', 'tabs', 'diagrams'] as const;
     for (const key of keys) {
       const parsed = songViewPrefsSchema.parse({
         transpose: 3,
@@ -135,7 +138,7 @@ describe('shownShift', () => {
 
 describe('a song in G with capo 3', () => {
   const song: SongDoc = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: '3f2b8c1e-5a4d-4e7b-9c2a-1d6f0b8e4a11',
     meta: {
       title: 'Capo test',

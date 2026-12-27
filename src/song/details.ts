@@ -5,6 +5,7 @@ import { SCHEMA_VERSION, songSchema, type SongDoc } from './schema';
 
 /** What the form holds: text, as typed. */
 export type DetailsForm = {
+  kind: SongDoc['meta']['kind'];
   title: string;
   artist: string;
   key: string;
@@ -16,10 +17,11 @@ export type DetailsForm = {
   notes: string;
 };
 
-export type Details = Omit<SongDoc['meta'], 'kind'>;
+export type Details = SongDoc['meta'];
 export type DetailsProblems = Partial<Record<keyof DetailsForm, string>>;
 
 export const EMPTY_FORM: DetailsForm = {
+  kind: 'lyrics',
   title: '',
   artist: '',
   key: '',
@@ -32,6 +34,7 @@ export const EMPTY_FORM: DetailsForm = {
 
 export function detailsForm(meta: SongDoc['meta'], naming: ChordNaming): DetailsForm {
   return {
+    kind: meta.kind,
     title: meta.title,
     artist: meta.artist ?? '',
     key: meta.key ? formatKey(meta.key, naming) : '',
@@ -64,6 +67,7 @@ export function readDetails(form: DetailsForm, naming: ChordNaming): { details: 
   const artist = form.artist.normalize('NFC').trim();
   return {
     details: {
+      kind: form.kind,
       title,
       ...(artist && { artist }),
       ...(key && { key }),
@@ -77,12 +81,12 @@ export function readDetails(form: DetailsForm, naming: ChordNaming): { details: 
 }
 
 export function createSong(id: string, details: Details, sections: SongDoc['sections']): SongDoc {
-  return { schemaVersion: SCHEMA_VERSION, id, meta: { ...details, kind: 'lyrics' }, sections };
+  return { schemaVersion: SCHEMA_VERSION, id, meta: details, sections };
 }
 
 /** Changes only the details. The words, chords and notes stay as they are. */
 export function applyDetails(song: SongDoc, details: Details): SongDoc {
-  return { ...song, meta: { ...details, kind: song.meta.kind } };
+  return { ...song, meta: details };
 }
 
 export function duplicateSong(song: SongDoc, id: string): SongDoc {

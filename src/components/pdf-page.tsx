@@ -20,6 +20,7 @@ const CONTENTS: { value: PdfContent; label: string }[] = [
   { value: 'lyrics', label: 'Lyrics' },
   { value: 'chords', label: 'Chords' },
   { value: 'guitar', label: 'Guitar sheet' },
+  { value: 'tab', label: 'Guitar tab' },
   { value: 'piano', label: 'Piano sheet' },
 ];
 
@@ -29,6 +30,8 @@ export type PdfSource = { songs: PrintedSong[]; book: string | null; name: strin
 type Props = {
   /** What the song page shows, or null for a songbook. */
   view: PdfView | null;
+  /** Whether a song has guitar tabs. A songbook can always have some. */
+  tabs: boolean;
   /** Reads the songs at the moment the PDF is made. */
   load: () => Promise<PdfSource>;
   /** Why no PDF can be made yet. */
@@ -38,7 +41,7 @@ type Props = {
 };
 
 /** The choices for a PDF, with the buttons that make it. */
-export function PdfPage({ view, load, missing, children }: Props) {
+export function PdfPage({ view, tabs, load, missing, children }: Props) {
   const styles = useStyles();
   const { bottom, left, right } = useSafeAreaInsets();
   const { settings, update } = useSettings();
@@ -70,7 +73,7 @@ export function PdfPage({ view, load, missing, children }: Props) {
     <View style={styles.page}>
       <ScrollView contentContainerStyle={[styles.choices, { paddingLeft: 16 + left, paddingRight: 16 + right }]} keyboardShouldPersistTaps="handled">
         {children}
-        <ChoiceRow label="Content" value={choice.content} onChange={(content) => setChoice(withContent(choice, content, view, pdf.diagramsAt))} options={CONTENTS} />
+        <ChoiceRow label="Content" value={choice.content} onChange={(content) => setChoice(withContent(choice, content, view, pdf.diagramsAt))} options={CONTENTS.filter(({ value }) => value !== 'tab' || (tabs && view !== null))} />
         <ChoiceRow
           label="Chord diagrams"
           value={choice.diagrams}
@@ -87,6 +90,7 @@ export function PdfPage({ view, load, missing, children }: Props) {
         <View>
           <SwitchRow label="Song details" value={choice.details} onChange={(details) => setChoice({ ...choice, details })} />
           <SwitchRow label="Section labels" value={choice.labels} onChange={(labels) => setChoice({ ...choice, labels })} />
+          {tabs && <SwitchRow label="Guitar tabs" value={choice.tabs} onChange={(on) => setChoice({ ...choice, tabs: on })} />}
           <TextSizeRow sizes={SIZES} value={pdf.fontSize} onChange={(fontSize) => change({ fontSize })} />
         </View>
         <ChoiceRow

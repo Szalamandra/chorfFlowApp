@@ -13,6 +13,7 @@ const LAYERS: [keyof Layers, string][] = [
   ['labels', 'Section labels'],
   ['lyrics', 'Lyrics'],
   ['chords', 'Chords'],
+  ['tabs', 'Guitar tabs'],
   ['diagrams', 'Chord diagrams'],
 ];
 
@@ -27,6 +28,8 @@ const COUNTDOWNS: { value: Countdown; label: string }[] = [
 
 type Props = {
   view: SongViewPrefs;
+  /** Whether the song has any guitar tabs. */
+  tabs: boolean;
   onChange: (view: SongViewPrefs) => void;
   /** Only in practice mode. */
   countdown?: { value: Countdown; onChange: (value: Countdown) => void };
@@ -34,7 +37,7 @@ type Props = {
 };
 
 /** Text size, and what a song shows. Hiding something never changes the song. */
-export function DisplaySheet({ view, onChange, countdown, onClose }: Props) {
+export function DisplaySheet({ view, tabs, onChange, countdown, onClose }: Props) {
   const styles = useStyles();
   const { fontSize, layers } = view;
   return (
@@ -45,7 +48,7 @@ export function DisplaySheet({ view, onChange, countdown, onClose }: Props) {
           <ChoiceRow label="Countdown before the first line" options={COUNTDOWNS} {...countdown} />
         </View>
       )}
-      {LAYERS.map(([layer, label]) => (
+      {LAYERS.filter(([layer]) => layer !== 'tabs' || tabs).map(([layer, label]) => (
         <SwitchRow key={layer} label={label} value={layers[layer]} onChange={(on) => onChange({ ...view, layers: { ...layers, [layer]: on } })} />
       ))}
     </Sheet>

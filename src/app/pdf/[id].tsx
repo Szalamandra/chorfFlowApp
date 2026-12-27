@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Note } from '@/components/note';
 import { PdfPage } from '@/components/pdf-page';
 import { fileName } from '@/pdf/content';
+import { hasTab } from '@/song/view';
 import { useSong } from '@/storage/use-song';
 
 export default function SongPdfScreen() {
@@ -21,7 +22,7 @@ export default function SongPdfScreen() {
   return (
     <>
       <Stack.Screen options={{ title: `PDF of ${song.meta.title}` }} />
-      <PdfPage view={view} load={async () => ({ songs: [{ song, view }], book: null, name: fileName(song.meta.title, song.meta.artist) })} />
+      <PdfPage view={view} tabs={hasTab(song)} load={async () => ({ songs: [{ song, view }], book: null, name: fileName(song.meta.title, song.meta.artist) })} />
     </>
   );
 }

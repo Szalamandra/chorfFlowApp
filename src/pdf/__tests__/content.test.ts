@@ -2,7 +2,7 @@
 import { fileName, firstChoice, orderSongs, printedView, withContent, type PdfChoice, type PdfContent, type PdfView } from '@/pdf/content';
 import { DEFAULT_VIEW, type Instrument, type Layers } from '@/settings/prefs';
 
-const CONTENTS: PdfContent[] = ['screen', 'lyrics', 'chords', 'guitar', 'piano'];
+const CONTENTS: PdfContent[] = ['screen', 'lyrics', 'chords', 'guitar', 'tab', 'piano'];
 const INSTRUMENTS: Instrument[] = ['guitar', 'piano'];
 const PLACES = ['top', 'last'] as const;
 
@@ -12,7 +12,7 @@ const view = (layers: Partial<Layers> = {}, instrument: Instrument = 'guitar', t
   instrument,
 });
 
-const choice = (more: Partial<PdfChoice> = {}): PdfChoice => ({ content: 'screen', details: true, labels: true, diagrams: 'off', ...more });
+const choice = (more: Partial<PdfChoice> = {}): PdfChoice => ({ content: 'screen', details: true, labels: true, tabs: true, diagrams: 'off', ...more });
 
 const VIEWS: [string, Partial<Layers>][] = [
   ['the usual layers', {}],
@@ -35,12 +35,13 @@ describe('printedView', () => {
       layers: {
         details: false,
         labels: true,
-        lyrics: content === 'screen' ? screen.layers.lyrics : true,
-        chords: content === 'screen' ? screen.layers.chords : content !== 'lyrics',
+        lyrics: content === 'screen' ? screen.layers.lyrics : content !== 'tab',
+        chords: content === 'screen' ? screen.layers.chords : content !== 'lyrics' && content !== 'tab',
+        tabs: true,
         diagrams: false,
       },
       transpose: -4,
-      instrument: content === 'guitar' || content === 'piano' ? content : instrument,
+      instrument: content === 'tab' ? 'guitar' : content === 'guitar' || content === 'piano' ? content : instrument,
     });
     expect(screen).toEqual(before);
   });
@@ -61,17 +62,17 @@ describe('firstChoice', () => {
   test.each(PLACES)('starts with what the song page shows, diagrams off (remembered place: %s)', (place) => {
     const screen = view({ details: false, labels: true, lyrics: false }, 'piano', 2);
 
-    expect(firstChoice(screen, place)).toEqual({ content: 'screen', details: false, labels: true, diagrams: 'off' });
+    expect(firstChoice(screen, place)).toEqual({ content: 'screen', details: false, labels: true, tabs: true, diagrams: 'off' });
   });
 
   test.each(PLACES)('puts diagrams in the remembered place when the song page shows them: %s', (place) => {
     const screen = view({ details: true, labels: false, diagrams: true });
 
-    expect(firstChoice(screen, place)).toEqual({ content: 'screen', details: true, labels: false, diagrams: place });
+    expect(firstChoice(screen, place)).toEqual({ content: 'screen', details: true, labels: false, tabs: true, diagrams: place });
   });
 
   test.each(PLACES)('a songbook starts with details and labels on and diagrams off (remembered place: %s)', (place) => {
-    expect(firstChoice(null, place)).toEqual({ content: 'screen', details: true, labels: true, diagrams: 'off' });
+    expect(firstChoice(null, place)).toEqual({ content: 'screen', details: true, labels: true, tabs: true, diagrams: 'off' });
   });
 });
 
@@ -80,30 +81,31 @@ describe('withContent', () => {
 
   test.each(sheets)('choosing the $content sheet switches diagrams on, at the $place', ({ content, place }) => {
     const start = choice({ details: false, labels: false });
-    const expected = { content, details: false, labels: false, diagrams: place };
+    const expected = { content, details: false, labels: false, tabs: content === 'guitar', diagrams: place };
 
     expect(withContent(start, content, view(), place)).toEqual(expected);
     expect(withContent(start, content, null, place)).toEqual(expected);
   });
 
-  const unsheeted = (['lyrics', 'chords'] as const).flatMap((content) => PLACES.map((place) => ({ content, place })));
+  const unsheeted = (['lyrics', 'chords', 'tab'] as const).flatMap((content) => PLACES.map((place) => ({ content, place })));
 
   test.each(unsheeted)('choosing $content switches diagrams off (they were at the $place)', ({ content, place }) => {
     const start = choice({ content: 'guitar', labels: false, diagrams: place });
     const screen = view({ diagrams: true });
 
-    expect(withContent(start, content, screen, place)).toEqual({ content, details: true, labels: false, diagrams: 'off' });
+    expect(withContent(start, content, screen, place)).toEqual({ content, details: true, labels: false, tabs: content !== 'lyrics', diagrams: 'off' });
   });
 
   test.each(PLACES)('"As on screen" goes back to the song page choice of diagrams (place: %s)', (place) => {
-    const sheet = choice({ content: 'piano', details: false, diagrams: place });
+    const sheet = choice({ content: 'piano', details: false, tabs: false, diagrams: place });
     const lyrics = choice({ content: 'lyrics', labels: false });
 
-    expect(withContent(sheet, 'screen', view(), place)).toEqual({ content: 'screen', details: false, labels: true, diagrams: 'off' });
-    expect(withContent(lyrics, 'screen', view({ diagrams: true }), place)).toEqual({
+    expect(withContent(sheet, 'screen', view(), place)).toEqual({ content: 'screen', details: false, labels: true, tabs: true, diagrams: 'off' });
+    expect(withContent(lyrics, 'screen', view({ diagrams: true, tabs: false }), place)).toEqual({
       content: 'screen',
       details: true,
       labels: false,
+      tabs: false,
       diagrams: place,
     });
   });

@@ -4,7 +4,7 @@ ChordFlow is a private Android app for writing, practising and printing song she
 
 This plan replaces the earlier drafts in [docs/archive/](docs/archive/). Don't build from those. The rules that apply to every phase are in [CLAUDE.md](CLAUDE.md).
 
-**Status:** Phases 1 to 6 are built and work in the browser preview. Still open are their checks on Android, first on the emulator and then on a phone: songs survive closing and reopening the app (Phase 1), export, uninstall, reinstall and import give identical songs (Phase 2), long accented lines wrap with every chord in place (Phase 3), entering a full song with the phone's keyboard, then force-closing the app, loses at most the last moment of typing (Phase 4), and a full song scrolls smoothly to the end without the screen turning off (Phase 5), and a multi-page song prints in airplane mode, with page numbers and with no chord separated from its line (Phase 6). The two open Phase 0 checks, wrapping and the touch grid, are done together with Phases 3 and 7.
+**Status:** Phases 1 to 7 are built and work in the browser preview. Still open are their checks on Android, first on the emulator and then on a phone: songs survive closing and reopening the app (Phase 1), export, uninstall, reinstall and import give identical songs (Phase 2), long accented lines wrap with every chord in place (Phase 3), entering a full song with the phone's keyboard, then force-closing the app, loses at most the last moment of typing (Phase 4), a full song scrolls smoothly to the end without the screen turning off (Phase 5), and a multi-page song prints in airplane mode, with page numbers and with no chord separated from its line (Phase 6), and an 8-bar riff can be entered, edited, undone and printed (Phase 7). The two open Phase 0 checks belong to these: wrapping to Phase 3, and to Phase 7 whether a thumb hits the right place on the touch grid, which only a real phone can answer.
 
 ## Scope
 
@@ -29,7 +29,7 @@ The Zod schema is the source of truth, and the TypeScript types are derived from
 
 ```ts
 type SongDoc = {
-  schemaVersion: 1;
+  schemaVersion: 2;
   id: string;                      // UUID
   meta: {
     title: string;
@@ -66,7 +66,8 @@ type TabBlock = {
   tuning: number[];                // MIDI pitch of each open string, string 1 first
   measures: {
     id: string;
-    notes: { id: string; tick: number; durationTicks: number; string: number; fret: number }[];
+    notes: { id: string; tick: number; durationTicks: number; string: number; fret: number;
+      link?: 'slur' | 'slide' }[]; // how it follows the note before it
   }[];                             // string 1 is the thinnest, fret 0 to 24
 };
 
@@ -146,16 +147,16 @@ type PianoBlock = {
 - Otherwise sharps or flats follow the new key. In C major, in A minor and in songs without a key, they follow what the song already uses most, and sharps win a tie.
 
 **What a song shows**
-- Each song remembers its instrument (Guitar or Piano, starting with Guitar) and its layers: song details, section labels, lyrics, chords and chord diagrams. All start switched on, except the diagrams.
-- There are three views. Lyrics shows the lyrics without chords and diagrams. Chords shows lyrics and chords without diagrams. Diagrams shows all three.
-- Choosing a view leaves song details and section labels as they are. When lyrics, chords and diagrams match none of the three views, none is marked as chosen.
+- Each song remembers its instrument (Guitar or Piano, starting with Guitar) and its layers: song details, section labels, lyrics, chords, guitar tabs and chord diagrams. All start switched on, except the diagrams.
+- There are three views. Lyrics shows the lyrics without chords, tabs and diagrams. Chords shows lyrics and chords without diagrams. Diagrams shows all three.
+- Choosing a view leaves song details and section labels as they are. When lyrics, chords, tabs and diagrams match none of the three views, none is marked as chosen.
 - On the Guitar side, chords and key are moved by the chosen transpose. On the Piano side, they are moved by the transpose plus the capo.
 - The title is always shown. Hiding a layer never changes the song.
 
 **Practice**
 - The reading guide is a fixed height on the screen, about a third of the way down. The line at the guide is the last one whose top has reached it. In a gap between two lines, it is still the line above the gap. Before the first line, it is the first line.
 - The length of the song is the time from the top of the first line to the bottom of the last one at the guide, at an even speed. It is a view setting, so the text size, the screen and the shown layers never change how long the song takes.
-- Until a length is set, it is estimated as 6 seconds for each line on the screen, and shown with "about". A length is at least 0:10 and at most 60:00, also when it is estimated.
+- Until a length is set, it is estimated and shown with "about". Each line on the screen counts as 6 seconds, and so do neighbouring lines of a tab typed as text together. A bar of a guitar tab counts with its real duration at the song's BPM, which counts quarter notes, or as 2 seconds without a BPM. A length is at least 0:10 and at most 60:00, also when it is estimated.
 - A length is typed as minutes and seconds, `3:45`. `3.45` and `3,45` mean the same, because a number keyboard may have no colon. Seconds have two digits and stay below 60. A number on its own means minutes.
 - The − and + buttons go to the next lower or higher multiple of 5 seconds.
 - A tap on the text brings that point to the guide. Playing goes on from there, and a paused song stays paused. A tap in a gap leads to the top of the next line. A tap above the first line leads to its top, and a tap below the last line leads to the top of the last line.
@@ -165,13 +166,14 @@ type PianoBlock = {
 - The countdown is a setting for all songs, and is off at first. It runs only when playing starts at the first line.
 - Playing waits while a panel is open, and stops when the app goes to the background. The screen stays on as long as the practice page is open.
 - The practice page has its own text size for each song.
+- Each row of a guitar tab counts as one line at the guide, and so do neighbouring lines of a tab typed as text together.
 
 **PDF**
-- A PDF starts with what the song page shows. "As on screen" uses the instrument of the song and its choice of lyrics and chords. "Lyrics" shows only the words. "Chords" shows words and chords. "Guitar sheet" and "Piano sheet" show words, chords and diagrams for that instrument, whatever the song page shows.
-- Song details, section labels and diagrams have their own switches. They start as on the song page. Choosing a sheet switches the diagrams on, "Lyrics" and "Chords" switch them off, and "As on screen" goes back to the song page's choice.
+- A PDF starts with what the song page shows. "As on screen" uses the instrument of the song and its choice of lyrics and chords. "Lyrics" shows only the words. "Chords" shows words and chords. "Guitar sheet" and "Piano sheet" show words, chords and diagrams for that instrument, whatever the song page shows. "Guitar tab" shows only the tabs. It is offered for a song that has one, but not for a songbook.
+- Song details, section labels, guitar tabs and diagrams have their own switches. They start as on the song page. "Chords", "Guitar sheet" and "Guitar tab" switch the tabs on, and "Lyrics" and "Piano sheet" switch them off. Choosing a sheet switches the diagrams on, "Lyrics", "Chords" and "Guitar tab" switch them off, and "As on screen" goes back to the song page's choice.
 - The chords and the key are the ones on the screen, with the chosen chord names. A piano sheet shows them as they sound, with the capo added, and a guitar sheet shows the shapes to play with the capo. The key stands under the title whenever it is known, even without song details.
 - With song details, the artist, capo, BPM and time signature stand under the title, and the song's notes after its last line. Links aren't printed.
-- A line never splits from its chords, and a section name never stands alone at the bottom of a page or column. A section of up to 8 lines stays together if it fits on a page, except the first one, which always starts under the title. A longer one never leaves its first or last line alone.
+- A line never splits from its chords, and a section name never stands alone at the bottom of a page or column. A section of up to 8 lines stays together if it fits on a page, except the first one, which always starts under the title. A longer one never leaves its first or last line alone. A row of a guitar tab never breaks, and counts as three lines.
 - A line that looks like a guitar tab, and has no chords on it, is printed in a fixed-width font and never breaks. Tab lines directly below each other stay together. If the longest one doesn't fit the column, all tab lines of that song get smaller.
 - Diagrams stand under the title, or together on the last page. There, each chord name appears once for each instrument, in alphabetical order, larger, and with finger numbers or note names.
 - Paper, layout, columns, text size and the place of the diagrams are remembered for the next PDF.
@@ -181,7 +183,7 @@ type PianoBlock = {
 **Songbook**
 - A songbook is one PDF of several songs. Its first page has the title and the numbered list of songs, with their artists. The list has no page numbers, because Android can't fill them in.
 - Every song starts on a new page, with its number before the title, and in its own key.
-- The switches for details, labels and diagrams count for all songs. At first, details and labels are on, and diagrams are off.
+- The switches for details, labels, tabs and diagrams count for all songs. At first, details, labels and tabs are on, and diagrams are off.
 - The order is A to Z, or the order in which the songs were chosen. A to Z follows the Hungarian alphabet, numbers inside titles count as numbers, and songs with the same title follow their artist.
 - The last title, order and choice of songs are remembered. A song that is no longer in the library is left out without a message. A song that can't be read is left out and named.
 
@@ -217,6 +219,36 @@ type PianoBlock = {
 - A tab or piano block copies the song's time signature when it is created. Changing the song's setting later affects new blocks only.
 - Octaves and note names are derived from `midi`, never stored.
 
+**Guitar tabs: entering notes**
+- A place is a string and a time in a bar. A tap on a note chooses it. A tap anywhere else chooses the empty place at the start of that step, also under the tail of a longer note. When several notes start in one step, the one nearest to the finger is chosen.
+- A fret number puts a note at an empty place, or changes the fret of the note that starts there. The place stays chosen.
+- Two notes on the same string never overlap. A new note is shortened where the bar ends or the next note on its string begins, and it shortens a note on its string that still sounds.
+- A new note gets the length that was chosen last. At first, this is 1/8.
+- Steps are 1/4, 1/8 or 1/16 of a whole note. The last step of a bar is shorter when the bar doesn't divide evenly. The step size only decides where new notes can go, and never changes a note.
+- "Longer" and "Shorter" go to the next higher or lower multiple of the step. A longer note stops at the next note on its string or at the end of the bar. A note that isn't longer than one step can't get shorter.
+- Lengths are named as parts of a whole note, such as 1/8, 3/16 or 1.
+
+**Guitar tabs: marks**
+- A mark joins a note to the one before it on the same string of the same tab, also across a bar line. `slur` is shown as `h` when the fret goes up and as `p` when it goes down. `slide` is shown as `/` when it goes up and as `\` when it goes down.
+- A mark without a note before it, or with the same fret as that note, isn't shown and can't be added. It stays stored, so it comes back when the notes fit again. Choosing the same mark again removes it, and choosing the other one replaces it.
+
+**Guitar tabs: bars and tunings**
+- A new tab has four empty bars, the time signature of the song and the standard tuning. It goes directly below the chosen line or tab, or to the end of the chosen section, or else into a new section at the end of the song.
+- A copied bar goes directly after the original, with new IDs. An empty bar can be added after any bar. Clearing a bar deletes its notes. The last bar that is left can be cleared, but not deleted.
+- The tunings are Standard, Drop D, half a tone lower, Open G and DADGAD. Another tuning never changes the fret numbers.
+- The names of the strings follow the chord naming, so B is H in Hungarian. An `E` on the highest string is written small, as `e`.
+
+**Guitar tabs: showing them**
+- Tabs are shown on the Guitar side only. The Piano side doesn't show them, and a song that has nothing else says so there.
+- "Guitar tabs" is a layer, and is on at first. The view Lyrics switches it off, and the views Chords and Diagrams switch it on. In a song without tabs, it doesn't matter for the chosen view, and Display doesn't list it.
+- A section name is shown when lyrics or chords are shown, or when its section has a tab that is shown.
+- With a capo, fret 0 is the capo.
+- A tab is drawn in rows with string names, bar lines, fret numbers, marks and the beats of each bar. A row holds as many bars as fit, and a bar never breaks. A bar that is too wide on its own is drawn smaller. The beats are counted in the lower number of the time signature, so 6/8 counts to 6. A mark stands in the row of the note that it leads to.
+- Within a bar, distance is time: the same time takes the same width. Numbers and marks never touch each other.
+- Rows are stretched to the full width, except the last one, which is stretched at most as much as the row above it. A tab with one row isn't stretched.
+- A tuning other than the standard one is named above the tab, with its notes from the lowest string to the highest.
+- Tabs typed as text stay text. Lines without chords that look like a guitar tab are shown in a fixed-width font on every page, and never break. If the longest one doesn't fit, all of them in that song get smaller.
+
 **Pasted text**
 - A line is a chord line when it has at least one chord, and everything else on it is a chord or a mark such as `|`, `x2` or `N.C.`. Marks are kept as `{ text }` chords, in their place in the order.
 - Brackets and bar lines that touch a chord, as in `(Am` or `|G|`, become marks of their own, so the chord still transposes. They share its place. Parentheses that belong to the chord, as in `C(add9)`, stay part of it.
@@ -232,6 +264,7 @@ type PianoBlock = {
 - Any line can be switched by hand between chords and plain words. Nothing pasted disappears silently.
 
 **New songs and copies**
+- A new song is "With lyrics" or "Instrumental". An instrumental starts with an empty guitar tab, and opens in the tab editor. The type can be changed later, and only decides the filter in the library. The filter is shown when the library has both types.
 - Only the title is required. The key is typed in the chosen chord naming, and BPM accepts `92.5` and `92,5`.
 - A duplicate gets a new ID, "(copy)" after its title, and the same view settings.
 
@@ -309,7 +342,7 @@ Three throwaway prototypes, each answering one question:
 2. **PDF:** on Android, do embedded fonts, landscape, page-break control and page numbers work? Expo's docs don't cover page numbers. If they don't work, drop them. *The font question is settled: the PDF uses the phone's own font. The rest is part of the Phase 6 check.*
 3. **Touch grid:** can you place notes accurately with a thumb, and does the grid scroll smoothly?
 
-**Done when** the APK runs on the phone. Each question is answered before the phase that depends on it: wrapping in Phase 3, PDF before Phase 6, and the touch grid before Phase 7. Answers go in `docs/phase-0-results.md`.
+**Done when** the APK runs on the phone. Each question is answered before the phase that depends on it: wrapping in Phase 3, PDF before Phase 6, and the touch grid with the real editor of Phase 7.
 
 ### Phase 1: Model and storage
 
@@ -386,14 +419,17 @@ The rules are under **PDF** and **Songbook** in the song model.
 
 ### Phase 7: Guitar tab editor
 
-First run the Phase 0 touch grid test on the phone.
+The editor replaces the Phase 0 touch grid test. If a thumb misses too often on the phone, the size of a place is changed in `src/components/step-grid.tsx`.
 
-- `StepGrid`: a touch grid of rows and time steps with a measure strip, step size (1/4, 1/8, 1/16), note length, selection, and undo. Here its rows are strings.
+- `StepGrid`: a touch grid of rows and time steps. Here its rows are strings. Tap a place, then a fret number.
+- Step size (1/4, 1/8, 1/16), note length, hammer-ons, pull-offs, slides, and undo
+- Bars: go to one, copy, add, clear and delete. Five tunings.
 - Create instrumental songs, and filter the library by song type
 - Add tab blocks to any song
-- Tabs in the viewer (Guitar preset and layer list), in practice mode, and in a Guitar tab PDF preset with fixed-width alignment
+- Tabs in the viewer, in practice mode and in PDFs, with a layer and a "Guitar tab" PDF of their own
+- Tabs typed as text in a fixed-width font on every page
 
-Two notes on the same string can't overlap. A new note shortens the one before it.
+The rules are under **Guitar tabs** in the song model.
 
 **Done when** you can enter, edit, undo and print an 8-bar riff.
 

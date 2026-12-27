@@ -48,11 +48,6 @@ export default function SettingsScreen() {
         <Text style={styles.heading}>Your songs</Text>
         <Link href="/backup" style={styles.link}>Back up and restore</Link>
       </View>
-      <View style={styles.group}>
-        <Text style={styles.heading}>Test pages</Text>
-        <Note>For checking the app on a phone. They disappear once those checks are done.</Note>
-        <Link href="/prototypes/grid" style={styles.link}>Touch grid</Link>
-      </View>
     </ScrollView>
   );
 }

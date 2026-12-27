@@ -1,8 +1,8 @@
 import { randomUUID } from 'expo-crypto';
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { memo, useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
 
@@ -11,25 +11,30 @@ import { Chip } from '@/components/chip';
 import { ChoiceRow } from '@/components/choice-row';
 import { ArrangeBar } from '@/components/editor/arrange-bar';
 import { ChordPicker } from '@/components/editor/chord-picker';
+import { EditorHeader } from '@/components/editor/editor-header';
 import { EditorLine, type ChordStyle } from '@/components/editor/editor-line';
 import { PasteSheet } from '@/components/editor/paste-sheet';
 import { TypingBar } from '@/components/editor/typing-bar';
 import { Note } from '@/components/note';
 import { readPasted, type Pasted } from '@/components/pasted-text';
 import type { Place } from '@/components/song-line';
+import { TabRows } from '@/components/tab-rows';
 import { formatKey } from '@/music/chord';
 import { splitLetters } from '@/music/graphemes';
 import { chooseAccidentals, formatTones, storeChord, transposeKey } from '@/music/transpose';
 import { useSettings } from '@/settings/settings-context';
 import { copyChords } from '@/song/copy-chords';
 import * as edit from '@/song/edit';
+import { addTab } from '@/song/edit-tab';
 import type { Chord, LyricLine, SongDoc } from '@/song/schema';
 import { sectionNames } from '@/song/section-names';
 import { joinToAbove, typeInLine, type Typing } from '@/song/typing';
 import { shownShift } from '@/song/view';
 import { openSong } from '@/storage/editor';
-import { useSong } from '@/storage/use-song';
+import { useOpenSong } from '@/storage/use-open-song';
 import { themed } from '@/theme';
+
+const FONT_SIZE = 20;
 
 type Mode = 'words' | 'chords' | 'arrange';
 type Picking = { lineId: string; chordId: string | null; at: number };
@@ -37,16 +42,9 @@ type Picking = { lineId: string; chordId: string | null; at: number };
 export default function EditScreen() {
   const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [state] = useSong(id);
-  const song = useStore(openSong.store, ({ history }) => history?.present);
-
-  const loaded = state.status === 'ok' ? state.song : null;
-  useEffect(() => {
-    if (loaded) openSong.open(loaded);
-  }, [loaded]);
-  useFocusEffect(useCallback(() => () => void openSong.flush(), []));
-
-  if (state.status === 'ok' && song?.id === id) return <Editor song={song} shift={shownShift(song.meta.capo, state.view)} />;
+  const { state, song } = useOpenSong(id);
+  const focused = useIsFocused();
+  if (song && state.status === 'ok') return <Editor song={song} shift={shownShift(song.meta.capo, state.view)} focused={focused} />;
   return (
     <View style={styles.page}>
       <Stack.Screen options={{ title: 'Edit' }} />
@@ -55,15 +53,19 @@ export default function EditScreen() {
   );
 }
 
-function Editor({ song, shift }: { song: SongDoc; shift: number }) {
+type EditorProps = { song: SongDoc; shift: number; focused: boolean };
+
+/** While the tab editor is on top of this page, it waits with drawing the changes. */
+const Editor = memo(EditorPage, (_, { focused }) => !focused);
+
+function EditorPage({ song, shift }: EditorProps) {
   const styles = useStyles();
   const router = useRouter();
   const headerHeight = useHeaderHeight();
   const { bottom, left, right } = useSafeAreaInsets();
   const { chordNaming: naming } = useSettings().settings;
   const problem = useStore(openSong.store, (state) => state.problem);
-  const canUndo = useStore(openSong.store, ({ history }) => (history?.past.length ?? 0) > 0);
-  const canRedo = useStore(openSong.store, ({ history }) => (history?.future.length ?? 0) > 0);
+  const [width, setWidth] = useState(Math.min(960, useWindowDimensions().width));
   const [mode, setMode] = useState<Mode>('words');
   const [typing, setTyping] = useState<Typing | null>(null);
   const [picking, setPicking] = useState<Picking | null>(null);
@@ -115,6 +117,21 @@ function Editor({ song, shift }: { song: SongDoc; shift: number }) {
     const [sectionId, lineId] = [randomUUID(), randomUUID()];
     openSong.change((current) => edit.addSections(current, [{ id: sectionId, label: '', blocks: [{ type: 'lyric', id: lineId, text: '', chords: [] }] }]));
     setTyping({ id: lineId, cursor: 0 });
+  };
+  const openTab = (tabId: string) => router.push({ pathname: '/tab/[id]', params: { id: song.id, tab: tabId } });
+  /** Puts a tab below the chosen line, or into a new section at the end. */
+  const newTab = (below: string | null) => {
+    const tabId = randomUUID();
+    let first = true;
+    openSong.change((current) =>
+      addTab(current, below, () => {
+        if (!first) return randomUUID();
+        first = false;
+        return tabId;
+      }),
+    );
+    setTyping(null);
+    openTab(tabId);
   };
   const nameSection = (sectionId: string, name: string) => {
     openSong.change((current) => edit.renameSection(current, sectionId, name));
@@ -182,22 +199,7 @@ function Editor({ song, shift }: { song: SongDoc; shift: number }) {
 
   return (
     <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'web' ? undefined : 'padding'} keyboardVerticalOffset={headerHeight}>
-      <Stack.Screen
-        options={{
-          title: 'Edit',
-          headerRight: () => (
-            <View style={styles.headerButtons}>
-              <HeaderButton label="Undo" disabled={!canUndo} onPress={openSong.undo} />
-              <HeaderButton label="Redo" disabled={!canRedo} onPress={openSong.redo} />
-              <HeaderButton
-                label="Done"
-                gold
-                onPress={() => (router.canGoBack() ? router.back() : router.replace({ pathname: '/song/[id]', params: { id: song.id } }))}
-              />
-            </View>
-          ),
-        }}
-      />
+      <EditorHeader title="Edit" onDone={() => (router.canGoBack() ? router.back() : router.replace({ pathname: '/song/[id]', params: { id: song.id } }))} />
       <View style={[styles.top, { paddingLeft: 16 + left, paddingRight: 16 + right }]}>
         {problem && <Note kind="danger">{problem}</Note>}
         <ChoiceRow
@@ -221,6 +223,7 @@ function Editor({ song, shift }: { song: SongDoc; shift: number }) {
       <ScrollView
         {...scrollProps}
         style={styles.scroll}
+        onContentSizeChange={(contentWidth) => setWidth(contentWidth)}
         contentContainerStyle={{ gap: 24, paddingTop: 8, paddingBottom: 48 + bottom, paddingLeft: 16 + left, paddingRight: 16 + right }}
         keyboardShouldPersistTaps="handled"
         onLayout={keepVisible}>
@@ -238,32 +241,47 @@ function Editor({ song, shift }: { song: SongDoc; shift: number }) {
             ) : (
               section.label !== '' && <Text style={styles.label}>{section.label}</Text>
             )}
-            {section.blocks.map(
-              (block) =>
-                block.type === 'lyric' && (
+            {section.blocks.map((block) => {
+              const marked = chosen === block.id || (mode === 'arrange' && chosen === section.id);
+              if (block.type === 'lyric')
+                return (
                   <EditorLine
                     key={block.id}
                     ref={chosen === block.id ? lineRef : undefined}
                     line={block}
                     {...chordStyle}
                     placing={mode === 'chords'}
-                    chosen={chosen === block.id || (mode === 'arrange' && chosen === section.id)}
+                    chosen={marked}
                     check={unchecked.has(block.id)}
                     onChecked={onChecked}
                     onPlace={onPlace}
                   />
-                ),
-            )}
+                );
+              if (block.type === 'tab')
+                return (
+                  <Pressable
+                    key={block.id}
+                    ref={chosen === block.id ? lineRef : undefined}
+                    accessibilityRole="button"
+                    accessibilityLabel={mode === 'arrange' ? 'Guitar tab' : 'Edit this guitar tab'}
+                    style={[styles.tab, marked && styles.chosen]}
+                    onPress={() => (mode === 'arrange' ? setArranging(block.id) : openTab(block.id))}>
+                    <TabRows tab={block} naming={naming} width={width - 32 - left - right} fontSize={FONT_SIZE} />
+                  </Pressable>
+                );
+              return null;
+            })}
             {mode === 'words' && section.blocks.length === 0 && <Button label="Add a line" onPress={() => addLine(section.id)} />}
           </View>
         ))}
         {mode === 'words' && (
           <View style={styles.add}>
             <Button label={song.sections.length === 0 ? 'Start writing' : 'Add section'} onPress={addSection} />
+            <Button label="Add guitar tab" onPress={() => newTab(null)} />
             <Button label="Paste lyrics and chords" onPress={() => setPasting(true)} />
           </View>
         )}
-        {mode !== 'words' && song.sections.length === 0 && <Note>This song has no words yet. Add them under Words.</Note>}
+        {mode !== 'words' && song.sections.length === 0 && <Note>This song is still empty. Start under Words.</Note>}
       </ScrollView>
 
       {mode === 'words' && typing && (typedLine || typedSection) && (
@@ -286,6 +304,9 @@ function Editor({ song, shift }: { song: SongDoc; shift: number }) {
             {typedLine?.text.trim() === '' && typedLine.chords.length === 0 && (
               <Button small label="Delete this empty line" onPress={() => deleteTypedLine(typedLine.id)} />
             )}
+            <View style={styles.names}>
+              <Button small label={typedLine ? 'Guitar tab below this line' : 'Guitar tab in this section'} onPress={() => newTab(typing.id)} />
+            </View>
             {typedSection && (
               <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.names}>
                 {sectionNames(song, typedSection.id).map((name) => (
@@ -384,15 +405,6 @@ function useKeepVisible(chosen: string | null, song: SongDoc) {
   };
 }
 
-function HeaderButton({ label, gold = false, disabled = false, onPress }: { label: string; gold?: boolean; disabled?: boolean; onPress: () => void }) {
-  const styles = useStyles();
-  return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.headerButton, disabled && styles.disabled]}>
-      <Text style={[styles.headerLabel, gold && styles.gold]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const useStyles = themed((c) => ({
   page: { flex: 1, width: '100%', maxWidth: 960, alignSelf: 'center' },
   top: { gap: 8, paddingBottom: 8 },
@@ -404,10 +416,6 @@ const useStyles = themed((c) => ({
   unnamed: { fontWeight: '400', fontStyle: 'italic' },
   chosen: { backgroundColor: c.surfaceRaised },
   add: { gap: 8 },
-  names: { gap: 6 },
-  headerButtons: { flexDirection: 'row' },
-  headerButton: { minWidth: 48, minHeight: 48, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
-  headerLabel: { color: c.text, fontSize: 16 },
-  gold: { color: c.accentText, fontWeight: '600' },
-  disabled: { opacity: 0.4 },
+  names: { flexDirection: 'row', gap: 6 },
+  tab: { borderRadius: 8, marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 6 },
 }));

@@ -16,10 +16,13 @@ import Animated, {
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import { advance, landing, lineAt, range, samePlace, stack, timeAt, type LineBox } from '@/practice/scroll';
-import type { ShownSection } from '@/song/shown';
+import type { ChordNaming } from '@/music/chord';
+import { layoutTab } from '@/music/tab-layout';
+import { shownItems, typedTabSize, type ShownItem, type ShownSection } from '@/song/shown';
 import { themed } from '@/theme';
 
-import { PracticeLine } from './practice-line';
+import { FRET_SCALE } from '../tab-rows';
+import { PracticeLine, type PracticeItem } from './practice-line';
 
 /** The reading guide stands at this part of the height. */
 const GUIDE = 0.35;
@@ -29,6 +32,12 @@ const SETTLE_MS = 150;
 const LONGEST_FRAME_MS = 100;
 const DOT = 9;
 const HEAD = 'head';
+const SIDES = { paddingLeft: 22, paddingRight: 18 };
+
+function practiceItems(item: ShownItem, width: number, fontSize: number): PracticeItem[] {
+  if (item.kind !== 'tab') return [item];
+  return layoutTab(item.tab, width, fontSize * FRET_SCALE).map((row, i) => ({ id: row.id, kind: 'row', row, tuning: item.tab.tuning, first: i === 0 }));
+}
 
 export type PracticeHandle = {
   /** Gets ready to play, and tells whether that is from the first line. */
@@ -41,6 +50,7 @@ type Props = {
   /** Shown above the first line. */
   head: ReactNode;
   fontSize: number;
+  naming: ChordNaming;
   /** The text moves while this is true. */
   running: boolean;
   /** How long the whole song takes, in seconds. */
@@ -57,9 +67,10 @@ type Props = {
  * number, because the screen can only scroll by whole dots. It changes on the thread that draws, so other work
  * in the app can't make the text stutter.
  */
-export function PracticeSong({ sections, head, fontSize, running, length, onPassed, onEnd, ref }: Props) {
+export function PracticeSong({ sections, head, fontSize, naming, running, length, onPassed, onEnd, ref }: Props) {
   const styles = useStyles();
-  const [height, setHeight] = useState(0);
+  const [{ width, height }, setWindow] = useState({ width: 0, height: 0 });
+  const textWidth = width - SIDES.paddingLeft - SIDES.paddingRight;
   const guide = Math.round(height * GUIDE);
 
   const scroller = useAnimatedRef<Animated.ScrollView>();
@@ -84,10 +95,13 @@ export function PracticeSong({ sections, head, fontSize, running, length, onPass
       { id: HEAD, gap: 0, isLine: false as const, label: null },
       ...sections.flatMap(({ id, label, lines: shown }) => [
         ...(label === null ? [] : [{ id: `label ${id}`, gap: fontSize * 1.1, isLine: false as const, label }]),
-        ...shown.map((line, i) => ({ id: line.id, gap: fontSize * (i === 0 && label === null ? 1.1 : 0.4), isLine: true as const, line, index: number++ })),
+        ...shownItems(shown)
+          .flatMap((item) => practiceItems(item, textWidth, fontSize))
+          .map((item, i) => ({ id: item.id, gap: fontSize * (i === 0 && label === null ? 1.1 : 0.4), isLine: true as const, item, index: number++ })),
       ]),
     ];
-  }, [sections, fontSize]);
+  }, [sections, fontSize, textWidth]);
+  const typedSize = typedTabSize(sections, fontSize, textWidth);
 
   const heights = useRef(new Map<string, number>());
   const latest = useRef(items);
@@ -207,7 +221,7 @@ export function PracticeSong({ sections, head, fontSize, running, length, onPass
   }));
 
   return (
-    <View style={styles.window} onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}>
+    <View style={styles.window} onLayout={({ nativeEvent: { layout } }) => setWindow({ width: layout.width, height: layout.height })}>
       {height > 0 && (
         <>
           <Animated.ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} {...wheel}>
@@ -217,7 +231,7 @@ export function PracticeSong({ sections, head, fontSize, running, length, onPass
                 <View style={[styles.head, { minHeight: guide }]} onLayout={(event) => onHeight(HEAD, event)}>{head}</View>
                 {items.map((item) =>
                   item.isLine ? (
-                    <PracticeLine key={item.id} line={item.line} index={item.index} current={current} fontSize={fontSize} gap={item.gap} onHeight={onHeight} />
+                    <PracticeLine key={item.id} item={item.item} index={item.index} current={current} fontSize={fontSize} typedSize={typedSize} naming={naming} gap={item.gap} onHeight={onHeight} />
                   ) : (
                     item.label !== null && (
                       <Text key={item.id} style={[styles.label, { marginTop: item.gap }]} onLayout={(event) => onHeight(item.id, event)}>{item.label}</Text>
@@ -239,7 +253,7 @@ export function PracticeSong({ sections, head, fontSize, running, length, onPass
 
 const useStyles = themed((c) => ({
   window: { flex: 1 },
-  page: { paddingLeft: 22, paddingRight: 18 },
+  page: SIDES,
   head: { justifyContent: 'flex-end', paddingTop: 8 },
   label: { color: c.textSecondary, fontSize: 16, fontWeight: '700' },
   guide: { position: 'absolute', left: 0, width: 8, height: 4, borderRadius: 2, backgroundColor: c.accentText },

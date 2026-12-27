@@ -37,6 +37,7 @@ const layersSchema = z.object({
   labels: z.boolean().catch(true),
   lyrics: z.boolean().catch(true),
   chords: z.boolean().catch(true),
+  tabs: z.boolean().catch(true),
   diagrams: z.boolean().catch(false),
 });
 

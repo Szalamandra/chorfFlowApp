@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, Text, useWindowDimensions, View } from 'react-native';
 
 import type { ChordNaming } from '@/music/chord';
 import type { SongViewPrefs } from '@/settings/prefs';
 import type { Chord, SongDoc } from '@/song/schema';
-import { showSong } from '@/song/shown';
+import { shownItems, showSong, TABS_IN_OWN_KEY, typedTabSize, whyEmpty } from '@/song/shown';
 import { themed } from '@/theme';
 
 import { Button } from './button';
 import { Note } from './note';
 import { SongHead } from './song-head';
 import { SongLine } from './song-line';
+import { TabRows, TypedTab } from './tab-rows';
 
 type Props = {
   song: SongDoc;
@@ -18,45 +19,52 @@ type Props = {
   naming: ChordNaming;
   /** Gets the chord as it is stored. */
   onChord?: (chord: Chord) => void;
-  /** Offered for a song without words. */
-  onAddWords?: () => void;
+  /** Offered for a song without words or notes. */
+  onStart?: () => void;
 };
 
 const isWebLink = (link: string) => /^https?:\/\//i.test(link);
 
 /** A song as its view settings ask for it. The song itself never changes here. */
-export function SongView({ song, view, naming, onChord, onAddWords }: Props) {
+export function SongView({ song, view, naming, onChord, onStart }: Props) {
   const styles = useStyles();
   const [problem, setProblem] = useState<string | null>(null);
   const { layers, fontSize } = view;
   const { links, notes } = song.meta;
-  const { sections, chords } = showSong(song, view, naming);
+  const shown = showSong(song, view, naming);
+  const { sections, chords } = shown;
+  // A first guess, until the page knows its real width.
+  const [width, setWidth] = useState(useWindowDimensions().width - 32);
+  const typedSize = typedTabSize(sections, fontSize, width);
+  const empty = whyEmpty(song, shown, view);
   const open = (name: string) => {
     const chord = chords.get(name);
     if (chord) onChord?.(chord.stored);
   };
 
   return (
-    <View style={styles.song}>
+    <View style={styles.song} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
       <SongHead song={song} view={view} chords={chords} naming={naming} onChord={onChord} />
+      {shown.tabsInOwnKey && <Note>{TABS_IN_OWN_KEY}</Note>}
 
       {sections.map(({ id, label, lines }) => (
         <View key={id} style={styles.section}>
           {label && <Text style={styles.label}>{label}</Text>}
-          {lines.map((line) => (
-            <View key={line.id}>
-              <SongLine text={line.text} chords={line.chords} fontSize={fontSize} onChord={onChord && open} tappable={chords} />
+          {shownItems(lines).map((item) => (
+            <View key={item.id}>
+              {item.kind === 'words' && <SongLine text={item.line.text} chords={item.line.chords} fontSize={fontSize} onChord={onChord && open} tappable={chords} />}
+              {item.kind === 'typed' && <TypedTab lines={item.lines} size={typedSize} />}
+              {item.kind === 'tab' && <TabRows tab={item.tab} naming={naming} width={width} fontSize={fontSize} />}
             </View>
           ))}
         </View>
       ))}
-      {song.sections.length === 0 && (
+      {empty && !(layers.diagrams && chords.size > 0) && (
         <View style={styles.section}>
-          <Note>This song has no words yet.</Note>
-          {onAddWords && <Button label="Add words" onPress={onAddWords} />}
+          <Note>{empty}</Note>
+          {onStart && song.sections.every(({ blocks }) => blocks.length === 0) && <Button label={song.meta.kind === 'lyrics' ? 'Add words' : 'Add notes'} onPress={onStart} />}
         </View>
       )}
-      {!layers.lyrics && !layers.chords && !layers.diagrams && <Note>Lyrics and chords are hidden. Open Display to show them again.</Note>}
 
       {layers.details && (notes !== '' || links.length > 0) && (
         <View style={[styles.section, styles.about]}>

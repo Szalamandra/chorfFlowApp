@@ -19,7 +19,7 @@ describe('keys', () => {
 describe('the details form', () => {
   test('only needs a title', () => {
     expect(readDetails({ ...EMPTY_FORM, title: ' New ' }, 'english')).toEqual({
-      details: { title: 'New', timeSignature: { beats: 4, unit: 4 }, capo: 0, links: [], notes: '' },
+      details: { kind: 'lyrics', title: 'New', timeSignature: { beats: 4, unit: 4 }, capo: 0, links: [], notes: '' },
     });
     expect(readDetails(EMPTY_FORM, 'english')).toEqual({ problems: { title: expect.any(String) } });
   });

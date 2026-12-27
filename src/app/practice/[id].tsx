@@ -10,11 +10,12 @@ import { Controls } from '@/components/practice/controls';
 import { LengthSheet } from '@/components/practice/length-sheet';
 import { PracticeSong, type PracticeHandle } from '@/components/practice/practice-song';
 import { SongHead } from '@/components/song-head';
-import { estimateLength, stepLength } from '@/practice/length';
+import { barSeconds, estimateLength, stepLength } from '@/practice/length';
 import type { SongViewPrefs } from '@/settings/prefs';
 import { useSettings } from '@/settings/settings-context';
 import type { SongDoc } from '@/song/schema';
-import { showSong } from '@/song/shown';
+import { shownItems, showSong, TABS_IN_OWN_KEY, whyEmpty } from '@/song/shown';
+import { hasTab } from '@/song/view';
 import { getStorage } from '@/storage/expo-database';
 import { useSong } from '@/storage/use-song';
 import { themed } from '@/theme';
@@ -62,8 +63,10 @@ function Practice({ song, view, problem, onView }: Props) {
 
   const { layers, transpose, instrument, practice } = view;
   const shown = useMemo(() => showSong(song, { layers, transpose, instrument }, naming), [song, layers, transpose, instrument, naming]);
-  const lineCount = shown.sections.reduce((sum, { lines }) => sum + lines.length, 0);
-  const length = practice.seconds ?? estimateLength(lineCount);
+  const items = shown.sections.flatMap(({ lines }) => shownItems(lines));
+  const tabSeconds = items.reduce((sum, item) => sum + (item.kind === 'tab' ? barSeconds(item.tab, song.meta.bpm) : 0), 0);
+  const length = practice.seconds ?? estimateLength(items.filter(({ kind }) => kind !== 'tab').length, tabSeconds);
+  const empty = whyEmpty(song, shown, view);
   const setLength = (seconds: number | null) => onView({ ...view, practice: { ...practice, seconds } });
 
   const stop = () => {
@@ -109,15 +112,21 @@ function Practice({ song, view, problem, onView }: Props) {
       />
       <View style={styles.text}>
         {problem && <Note kind="danger">{problem}</Note>}
-        {lineCount === 0 ? (
+        {empty ? (
           <View style={styles.empty}>
-            <Note>{song.sections.length === 0 ? 'This song has no words yet.' : 'Lyrics and chords are hidden. Open Display to show them again.'}</Note>
+            <Note>{empty}</Note>
           </View>
         ) : (
           <PracticeSong
             ref={text}
             sections={shown.sections}
-            head={<SongHead song={song} view={view} chords={shown.chords} naming={naming} hideTitle />}
+            head={
+              <>
+                <SongHead song={song} view={view} chords={shown.chords} naming={naming} hideTitle />
+                {shown.tabsInOwnKey && <Note>{TABS_IN_OWN_KEY}</Note>}
+              </>
+            }
+            naming={naming}
             fontSize={practice.fontSize}
             running={playing && counting === 0 && panel === null}
             length={length}
@@ -131,7 +140,7 @@ function Practice({ song, view, problem, onView }: Props) {
           </View>
         )}
       </View>
-      {lineCount > 0 && (
+      {!empty && (
         <Controls
           playing={playing}
           passed={passed}
@@ -151,6 +160,7 @@ function Practice({ song, view, problem, onView }: Props) {
           view={{ ...view, fontSize: practice.fontSize }}
           onChange={(next) => onView({ ...next, fontSize: view.fontSize, practice: { ...practice, fontSize: next.fontSize } })}
           countdown={{ value: countdown, onChange: (next) => void update({ countdown: next }) }}
+          tabs={hasTab(song)}
           onClose={() => setPanel(null)}
         />
       )}
