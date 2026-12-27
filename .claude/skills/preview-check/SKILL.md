@@ -28,4 +28,5 @@ description: Check a ChordFlow screen in the browser preview by clicking, typing
 - The browser reports when an element changes size, but not when it only moves. Don't rely on `y` from `onLayout`.
 - Backups: `download:<folder>` before the export, and `upload:<file>` right after `click:Choose file`. Start with `empty` for a library without songs, like a newly installed app. `empty` deletes only this tool's own browser data.
 - Check a changed screen in both themes (`theme:light`) and, for the song page, on its side: `size:915x412`.
-- The preview can't show the real PDF, sharing, or touch accuracy. Those need a phone.
+- PDF: after `click:Preview and print`, `pdf:<file>` saves the pages as a real PDF. Edge prints with the same engine as Android, but not always the same version. The step leaves the app, so `open:` a page afterwards. Check long songs and two columns by looking at the pages, not only at the text.
+- The preview can't show Android's print screen, sharing, or touch accuracy. Those need a phone.

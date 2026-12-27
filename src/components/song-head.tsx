@@ -5,7 +5,7 @@ import { chordNotes } from '@/music/chord-notes';
 import { guitarShapes } from '@/music/guitar-shapes';
 import type { Instrument, SongViewPrefs } from '@/settings/prefs';
 import type { Chord, SongDoc } from '@/song/schema';
-import type { ShownSong } from '@/song/shown';
+import { songFacts, type ShownSong } from '@/song/shown';
 import { themed } from '@/theme';
 
 import { GuitarDiagram, PianoDiagram } from './chord-diagram';
@@ -26,12 +26,7 @@ type Props = {
 export function SongHead({ song, view, chords, naming, hideTitle = false, onChord }: Props) {
   const styles = useStyles();
   const { layers, instrument } = view;
-  const { title, artist, bpm, timeSignature, capo } = song.meta;
-  const facts = [
-    bpm && `${bpm} BPM`,
-    `${timeSignature.beats}/${timeSignature.unit}`,
-    capo > 0 && (instrument === 'guitar' ? `capo ${capo}` : `as it sounds with a guitar on capo ${capo}`),
-  ].filter(Boolean);
+  const { title, artist } = song.meta;
 
   return (
     <View style={styles.all}>
@@ -39,7 +34,7 @@ export function SongHead({ song, view, chords, naming, hideTitle = false, onChor
         <View style={styles.head}>
           {!hideTitle && <Text accessibilityRole="header" style={styles.title}>{title}</Text>}
           {layers.details && artist && <Text style={styles.artist}>{artist}</Text>}
-          {layers.details && <Note>{facts.join(', ')}</Note>}
+          {layers.details && <Note>{songFacts(song.meta, instrument).join(', ')}</Note>}
         </View>
       )}
       {layers.diagrams && chords.size > 0 && (

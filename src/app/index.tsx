@@ -137,7 +137,10 @@ export default function LibraryScreen() {
       />
 
       <View style={[styles.footer, { paddingBottom: 12 + bottom }]}>
-        <Button label="New song" kind="main" onPress={() => router.push('/new')} />
+        <View style={styles.main}>
+          <Button label="New song" kind="main" onPress={() => router.push('/new')} />
+        </View>
+        {library !== null && !empty && <Button label="Songbook" onPress={() => router.push('/songbook')} />}
       </View>
 
       {open?.step === 'menu' && (
@@ -189,5 +192,6 @@ const useStyles = themed((c) => ({
   moreLabel: { color: c.textSecondary, fontSize: 24 },
   empty: { flex: 1, justifyContent: 'center', padding: 24, gap: 16 },
   emptyTitle: { color: c.text, fontSize: 24, lineHeight: 32, fontWeight: '700' },
-  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.border },
+  footer: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.border },
+  main: { flex: 1 },
 }));

@@ -1,4 +1,3 @@
-import { songHtml, pageDimensions } from '@/prototypes/song-html';
 import { lineFromMarkup, lyricsSample } from '@/song/samples';
 
 import { formatChord } from '../chord';
@@ -51,43 +50,4 @@ test('two chords on one letter inside a word keep the word together', () => {
   const { words } = layout('mel[B7][Em]ody');
   expect(words).toHaveLength(1);
   expect(words[0]?.map((s) => s.joins)).toEqual([true, true, false]);
-});
-
-describe('printing', () => {
-  const html = songHtml({
-    song: {
-      ...lyricsSample,
-      meta: { ...lyricsSample.meta, title: '<b>"A"</b>' },
-      sections: [{ id: 's', label: '<Verse>', blocks: [{ type: 'lyric', id: 'l', text: '<script>x</script>', chords: [] }] }],
-    },
-    transpose: 0,
-    naming: 'english',
-    fontBase64: '',
-    page: { size: 'A4', landscape: true },
-  });
-  const printedChords = (transpose: number, naming: 'english' | 'hungarian') => {
-    const printed = songHtml({ song: lyricsSample, transpose, naming, fontBase64: '', page: { size: 'A4', landscape: false } });
-    return {
-      key: /Key: ([^<]+)</.exec(printed)?.[1],
-      intro: [...printed.matchAll(/<b>([^<&]+)&nbsp;/g)].slice(0, 4).map((m) => m[1]),
-    };
-  };
-
-  test('uses the chosen key and chord names, by half and whole tones', () => {
-    expect(printedChords(0, 'english')).toEqual({ key: 'Am', intro: ['Am', 'F', 'C', 'G/B'] });
-    expect(printedChords(-1, 'english')).toEqual({ key: 'G#m', intro: ['G#m', 'E', 'B', 'F#/A#'] });
-    expect(printedChords(-2, 'english')).toEqual({ key: 'Gm', intro: ['Gm', 'Eb', 'Bb', 'F/A'] });
-    expect(printedChords(-2, 'hungarian')).toEqual({ key: 'Gm', intro: ['Gm', 'Eb', 'B', 'F/A'] });
-  });
-
-  test('escapes song text', () => {
-    expect(html).not.toContain('<script>');
-    expect(html).not.toContain('<b>"A"');
-    expect(html).toContain('&lt;Verse&gt;');
-  });
-
-  test('swaps the page size for landscape', () => {
-    expect(pageDimensions({ size: 'A4', landscape: true })).toEqual({ width: 842, height: 595 });
-    expect(html).toContain('size: 842pt 595pt');
-  });
 });

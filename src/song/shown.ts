@@ -14,10 +14,21 @@ export type ShownSection = { id: string; label: string | null; lines: ShownLine[
 export type ShownChord = { stored: Chord; shown: Chord };
 
 export type ShownSong = {
+  /** The key on the screen, if the song has one. */
+  key: string | undefined;
   sections: ShownSection[];
   /** Every chord once, by its name on the screen. Marks such as "N.C." have nothing to open. */
   chords: Map<string, ShownChord>;
 };
+
+/** The details that stand in one line under a title. */
+export function songFacts({ bpm, timeSignature, capo }: SongDoc['meta'], instrument: SongViewPrefs['instrument']): string[] {
+  return [
+    ...(bpm ? [`${bpm} BPM`] : []),
+    `${timeSignature.beats}/${timeSignature.unit}`,
+    ...(capo > 0 ? [instrument === 'guitar' ? `capo ${capo}` : `as it sounds with a guitar on capo ${capo}`] : []),
+  ];
+}
 
 export function showSong(song: SongDoc, view: Pick<SongViewPrefs, 'layers' | 'transpose' | 'instrument'>, naming: ChordNaming): ShownSong {
   const { layers } = view;
@@ -44,5 +55,5 @@ export function showSong(song: SongDoc, view: Pick<SongViewPrefs, 'layers' | 'tr
     const label = layers.labels && section.label !== '' && (layers.lyrics || layers.chords) ? section.label : null;
     return label === null && lines.length === 0 ? [] : [{ id: section.id, label, lines }];
   });
-  return { sections, chords };
+  return { key: transposer.key, sections, chords };
 }

@@ -31,6 +31,9 @@ const TAB_WIDTH = 8;
 const MAX_CHORD = 40;
 const MARK = /^(?:[|:/\\\-–—.,·%*()]+|\(?(?:x\d+|\d+x)\)?|\(?N\.?\s?C\.?\)?)$/iu;
 const TAB_LINE = /^\s*(?:[A-Ha-h][#b]?)?\s*[|:].*-{2}|-{4}.*\||\|.*-{4}/u;
+/** Whether a line of plain text looks like one string of a guitar tab. */
+export const isTabLine = (text: string) => TAB_LINE.test(text);
+
 const NAMES =
   'intro|verse|pre-?\\s?chorus|chorus|post-?\\s?chorus|refrain|hook|bridge|break|solo|interlude|instrumental|outro|ending|coda|tag|' +
   'bevezeto|elojatek|versszak|versszakasz|verze|vers|elorefren|refren|atkoto|hid|szolo|kozjatek|utojatek|befejezes|levezetes|zaras';
@@ -132,7 +135,7 @@ function onlyBracketed(text: string, naming: ChordNaming): Placed[] | null {
 
 function readLine(line: string, naming: ChordNaming, role: LineRole | undefined): Reading {
   if (line.trim() === '') return { role: 'blank' };
-  const tab = TAB_LINE.test(line);
+  const tab = isTabLine(line);
   if (role === 'words') return { role: 'words', text: line, tab };
   if (role === 'chords') {
     const chords = readChords(line, naming, 0, true);

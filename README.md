@@ -26,7 +26,7 @@ npm install
 
 APKs are saved in `dist/`.
 
-The browser preview is for following progress. Its songs are saved in that browser only, and the database can be open in one tab at a time. It can't show the real PDF, sharing, or how the touch grid feels under a thumb, so each phase is still checked on a phone.
+The browser preview is for following progress. Its songs are saved in that browser only, and the database can be open in one tab at a time. It prints with the browser's own print window. It can't show Android's print screen, sharing, or how the touch grid feels under a thumb, so each phase is still checked on a phone.
 
 ## How the APK build works
 

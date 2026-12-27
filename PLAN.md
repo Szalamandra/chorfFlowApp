@@ -4,7 +4,7 @@ ChordFlow is a private Android app for writing, practising and printing song she
 
 This plan replaces the earlier drafts in [docs/archive/](docs/archive/). Don't build from those. The rules that apply to every phase are in [CLAUDE.md](CLAUDE.md).
 
-**Status:** Phases 1 to 5 are built and work in the browser preview. Still open are their checks on a phone: songs survive closing and reopening the app (Phase 1), export, uninstall, reinstall and import give identical songs (Phase 2), long accented lines wrap with every chord in place (Phase 3), entering a full song with the phone's keyboard, then force-closing the app, loses at most the last moment of typing (Phase 4), and a full song scrolls smoothly to the end without the screen turning off (Phase 5). The three open Phase 0 phone checks are listed under the phases that need them.
+**Status:** Phases 1 to 6 are built and work in the browser preview. Still open are their checks on Android, first on the emulator and then on a phone: songs survive closing and reopening the app (Phase 1), export, uninstall, reinstall and import give identical songs (Phase 2), long accented lines wrap with every chord in place (Phase 3), entering a full song with the phone's keyboard, then force-closing the app, loses at most the last moment of typing (Phase 4), and a full song scrolls smoothly to the end without the screen turning off (Phase 5), and a multi-page song prints in airplane mode, with page numbers and with no chord separated from its line (Phase 6). The two open Phase 0 checks, wrapping and the touch grid, are done together with Phases 3 and 7.
 
 ## Scope
 
@@ -166,6 +166,25 @@ type PianoBlock = {
 - Playing waits while a panel is open, and stops when the app goes to the background. The screen stays on as long as the practice page is open.
 - The practice page has its own text size for each song.
 
+**PDF**
+- A PDF starts with what the song page shows. "As on screen" uses the instrument of the song and its choice of lyrics and chords. "Lyrics" shows only the words. "Chords" shows words and chords. "Guitar sheet" and "Piano sheet" show words, chords and diagrams for that instrument, whatever the song page shows.
+- Song details, section labels and diagrams have their own switches. They start as on the song page. Choosing a sheet switches the diagrams on, "Lyrics" and "Chords" switch them off, and "As on screen" goes back to the song page's choice.
+- The chords and the key are the ones on the screen, with the chosen chord names. A piano sheet shows them as they sound, with the capo added, and a guitar sheet shows the shapes to play with the capo. The key stands under the title whenever it is known, even without song details.
+- With song details, the artist, capo, BPM and time signature stand under the title, and the song's notes after its last line. Links aren't printed.
+- A line never splits from its chords, and a section name never stands alone at the bottom of a page or column. A section of up to 8 lines stays together if it fits on a page, except the first one, which always starts under the title. A longer one never leaves its first or last line alone.
+- A line that looks like a guitar tab, and has no chords on it, is printed in a fixed-width font and never breaks. Tab lines directly below each other stay together. If the longest one doesn't fit the column, all tab lines of that song get smaller.
+- Diagrams stand under the title, or together on the last page. There, each chord name appears once for each instrument, in alphabetical order, larger, and with finger numbers or note names.
+- Paper, layout, columns, text size and the place of the diagrams are remembered for the next PDF.
+- The bottom of each page has the song's title on the left, and the page number with the number of pages on the right. A WebView older than version 131 leaves them out.
+- A file is named after the song and its artist, `Title - Artist.pdf`, or after the songbook. Characters that files or web addresses can't have (`\ / : * ? " < > | # %`) become spaces, spaces at both ends and repeated ones disappear, and so do dots at both ends. The name before `.pdf` is at most 200 bytes long, and is never cut inside a visible character. A name with nothing left becomes `ChordFlow`.
+
+**Songbook**
+- A songbook is one PDF of several songs. Its first page has the title and the numbered list of songs, with their artists. The list has no page numbers, because Android can't fill them in.
+- Every song starts on a new page, with its number before the title, and in its own key.
+- The switches for details, labels and diagrams count for all songs. At first, details and labels are on, and diagrams are off.
+- The order is A to Z, or the order in which the songs were chosen. A to Z follows the Hungarian alphabet, numbers inside titles count as numbers, and songs with the same title follow their artist.
+- The last title, order and choice of songs are remembered. A song that is no longer in the library is left out without a message. A song that can't be read is left out and named.
+
 **The notes of a chord**
 - They are listed from the root upwards, in English spelling, such as C E G for C and B D F# for Bm.
 - A double sharp or double flat is written as the plain note: the last note of Cdim7 is A, not Bbb.
@@ -224,7 +243,7 @@ type PianoBlock = {
 |---|---|
 | `songs` | `id`, `doc` (the song as JSON), `schema_version`, `revision`, `deleted_at`, plus copies of title, artist, kind, key, BPM and updated date for the library list |
 | `song_view_prefs` | Per song: visible layers, instrument, transpose, font size, and for practice the text size and the length of the song |
-| `app_prefs` | Theme, chord naming, countdown, PDF defaults, date of the last export |
+| `app_prefs` | Theme, chord naming, countdown, PDF choices, the last songbook, date of the last export |
 | `restore_snapshots` | The last three copies of the library, each made just before a restore |
 
 - The library columns are written from the document in the same statement that saves it, so they can't drift apart.
@@ -287,7 +306,7 @@ Build:
 Three throwaway prototypes, each answering one question:
 
 1. **Wrapping:** do chords stay above the right syllable when a long accented line wraps at a large font size?
-2. **PDF:** on Android, do embedded fonts, landscape, page-break control and page numbers work? Expo's docs don't cover page numbers. If they don't work, drop them.
+2. **PDF:** on Android, do embedded fonts, landscape, page-break control and page numbers work? Expo's docs don't cover page numbers. If they don't work, drop them. *The font question is settled: the PDF uses the phone's own font. The rest is part of the Phase 6 check.*
 3. **Touch grid:** can you place notes accurately with a thumb, and does the grid scroll smoothly?
 
 **Done when** the APK runs on the phone. Each question is answered before the phase that depends on it: wrapping in Phase 3, PDF before Phase 6, and the touch grid before Phase 7. Answers go in `docs/phase-0-results.md`.
@@ -351,16 +370,15 @@ Built on the look in [design/design.md](design/design.md), which replaces the fi
 
 ### Phase 6: PDF
 
-First run the Phase 0 PDF prototype on the phone.
-
-- Export the current view, chosen content, or a preset
-- The PDF always shows the song as it is on the screen: in the chosen key, with that key in the heading, and with the chosen chord names
-- Presets: Lyrics, Lyrics + Chords, Guitar practice sheet and Piano accompaniment (lyrics, chords and diagrams for that instrument)
-- A4 or US Letter, portrait or landscape, font size, song details, section labels, and an optional page of chord diagrams
+- A PDF of one song, from the song page: as on the screen, or as lyrics, chords, a guitar sheet or a piano sheet
+- A songbook of several songs, from the library, with a numbered list of songs
+- A4 or US Letter, upright or sideways, one or two columns, text size, song details, section labels, and chord diagrams under the title or on the last page
 - White paper, near-black text, chords in deep amber and the logo in the heading, as in [design/design.md](design/design.md)
-- The fretboard and keyboard drawings from Phase 3
-- Page numbers, if Phase 0 showed that they work
-- Preview, then share or save
+- The fretboard and keyboard drawings from Phase 3, in colours for paper
+- Page numbers
+- Android's print screen for looking at the pages, printing and saving, and the share sheet
+
+The rules are under **PDF** and **Songbook** in the song model.
 
 **Done when** a multi-page song prints with no chord separated from its lyric line, with the phone in airplane mode.
 
@@ -416,7 +434,7 @@ Notes are shown on a labelled grid, not as sheet music.
 
 - Install Expo packages with `npx expo install`, so versions match the SDK.
 - The viewer and the PDF use the same line-layout function, so they can't disagree.
-- PDF page size is set through width and height, and landscape swaps them. Fonts are embedded in the HTML. All song text is escaped.
+- PDF page size is set through width and height, and landscape swaps them. The text uses the phone's own sans-serif font, as the app does. All song text is escaped. Android prints without running scripts, so page breaks and page numbers are made with CSS alone.
 - Visible characters are counted with `unicode-segmenter` everywhere, so the phone and the browser preview always agree.
 - The browser preview (`npm run web`) is for development only. ChordFlow stays an Android app.
 - `expo-sqlite` doesn't run in Node, so repository tests use Node's built-in SQLite behind a small adapter.

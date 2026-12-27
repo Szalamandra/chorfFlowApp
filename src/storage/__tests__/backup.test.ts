@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { readBackup, type Backup } from '@/backup/format';
 import { backupReminder } from '@/backup/reminder';
-import { DEFAULT_VIEW, type SongViewPrefs } from '@/settings/prefs';
+import { DEFAULT_PREFS, DEFAULT_VIEW, type SongViewPrefs } from '@/settings/prefs';
 import { instrumentalSample, lyricsSample } from '@/song/samples';
 import type { SongDoc } from '@/song/schema';
 
@@ -67,7 +67,7 @@ test('export and restore into an empty app give identical songs, dates and setti
   expect(await fresh.songs.list()).toEqual(await old.songs.list());
   for (const song of [lyricsSample, instrumentalSample]) expect(await fresh.songs.load(song.id)).toEqual({ status: 'ok', song });
   expect(await fresh.prefs.loadSongView(lyricsSample.id)).toEqual(VIEW);
-  expect(await fresh.prefs.loadApp()).toEqual({ chordNaming: 'hungarian', theme: 'light', countdown: 10, lastExportAt: file.createdAt });
+  expect(await fresh.prefs.loadApp()).toEqual({ ...DEFAULT_PREFS, chordNaming: 'hungarian', theme: 'light', countdown: 10, lastExportAt: file.createdAt });
   expect({ ...parsed((await fresh.backups.create()).text), createdAt: '' }).toEqual({ ...file, createdAt: '' });
 });
 
@@ -149,7 +149,7 @@ test('a Phase 1 database opens with its songs and settings', async () => {
   const app = await setUp({ sqlite });
   expect(await app.songs.load(lyricsSample.id)).toEqual({ status: 'ok', song: lyricsSample });
   expect(await app.prefs.loadSongView(lyricsSample.id)).toEqual(VIEW);
-  expect(await app.prefs.loadApp()).toEqual({ chordNaming: 'hungarian', theme: 'dark', countdown: 0, lastExportAt: null });
+  expect(await app.prefs.loadApp()).toEqual({ ...DEFAULT_PREFS, chordNaming: 'hungarian' });
   expect(await app.backups.lastSnapshot()).toBeNull();
 });
 

@@ -11,6 +11,8 @@
 // text                 print the page's text  expect:<text>        stop with an error if the text is missing
 // eval:<file>          run a script in the page and print what it returns, for measuring
 //
+// pdf:<file>           save the page that the app has just printed as a real PDF. This leaves the app,
+//                      so open a page again afterwards.
 // upload:<file>        choose a file; put it right after the click that asks for one
 // download:<folder>    save the page's downloads in this folder
 // empty                forget all browser data first, like a new phone. Only useful as the first step.
@@ -186,6 +188,17 @@ try {
       const { data } = await send('Page.captureScreenshot', { format: 'png' });
       writeFileSync(file, Buffer.from(data, 'base64'));
       console.log(`saved ${file}`);
+    },
+    pdf: async (file) => {
+      const html = await until('a printed page', () => evaluate(`document.querySelector('iframe#print')?.srcdoc`), 20_000);
+      await send('Page.navigate', { url: 'about:blank' });
+      const { frameTree } = await send('Page.getFrameTree');
+      await send('Page.setDocumentContent', { frameId: frameTree.frame.id, html });
+      const started = performance.now();
+      const { data } = await send('Page.printToPDF', { preferCSSPageSize: true, printBackground: true });
+      const bytes = Buffer.from(data, 'base64');
+      writeFileSync(file, bytes);
+      console.log(`saved ${file}, ${Math.round(bytes.length / 1024)} KB in ${Math.round(performance.now() - started)} ms`);
     },
     text: async () => console.log(await evaluate(`document.body.innerText`)),
     expect: async (text) => {

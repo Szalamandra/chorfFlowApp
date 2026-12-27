@@ -64,6 +64,20 @@ export const light: Colors = {
 /** How strongly practice mode shows the lines that aren't at the reading guide. They stay readable, because a player reads ahead. */
 export const dimmedOpacity = (colors: Colors) => (colors === dark ? 0.5 : 0.75);
 
+/** For the PDF, on white paper. */
+export const paper = {
+  background: '#FFFFFF',
+  text: '#1B1A17',
+  textSecondary: '#6B655A',
+  chord: '#8F5E12',
+  border: '#D9D0BE',
+} as const;
+
+/** The instrument drawings on paper, without the dark wood that would waste ink. `ivory` is what stands out on a fretboard. */
+export const paperGuitar = { fretboard: paper.background, ivory: paper.text, ebony: paper.text, gold: paper.chord, onGold: paper.background, ink: paper.text } as const;
+/** The gold is lighter here, so that a marked key differs from the black ones on a printer without colours. */
+export const paperPiano = { ...paperGuitar, ivory: paper.background, gold: '#E9A93A', onGold: paper.text } as const;
+
 /** The instrument drawings look the same on both themes. */
 export const instrumentColors = {
   fretboard: '#3B2A1E',

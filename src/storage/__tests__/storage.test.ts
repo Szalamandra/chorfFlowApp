@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { DatabaseSync } from 'node:sqlite';
 
-import { DEFAULT_VIEW } from '@/settings/prefs';
+import { DEFAULT_PREFS, DEFAULT_VIEW } from '@/settings/prefs';
 import { instrumentalSample, lyricsSample } from '@/song/samples';
 import type { SongDoc } from '@/song/schema';
 
@@ -127,11 +127,11 @@ describe('table setup', () => {
 describe('settings', () => {
   test('start with English chord names and are remembered', async () => {
     const { prefs, songs } = await setUp();
-    expect(await prefs.loadApp()).toEqual({ chordNaming: 'english', theme: 'dark', countdown: 0, lastExportAt: null });
+    expect(await prefs.loadApp()).toEqual(DEFAULT_PREFS);
     await prefs.updateApp({ chordNaming: 'hungarian' });
-    expect(await prefs.loadApp()).toEqual({ chordNaming: 'hungarian', theme: 'dark', countdown: 0, lastExportAt: null });
+    expect(await prefs.loadApp()).toEqual({ ...DEFAULT_PREFS, chordNaming: 'hungarian' });
     await prefs.updateApp({ theme: 'light' });
-    expect(await prefs.loadApp()).toEqual({ chordNaming: 'hungarian', theme: 'light', countdown: 0, lastExportAt: null });
+    expect(await prefs.loadApp()).toEqual({ ...DEFAULT_PREFS, chordNaming: 'hungarian', theme: 'light' });
 
     await songs.save(lyricsSample);
     expect(await prefs.loadSongView(lyricsSample.id)).toEqual(DEFAULT_VIEW);

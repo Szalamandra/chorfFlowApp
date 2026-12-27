@@ -159,10 +159,10 @@ export default function SongScreen() {
             }}
           />
           <Button
-            label="PDF view"
+            label="PDF"
             onPress={() => {
               setOpen(null);
-              router.push({ pathname: '/prototypes/pdf', params: { id } });
+              router.push({ pathname: '/pdf/[id]', params: { id } });
             }}
           />
         </Sheet>

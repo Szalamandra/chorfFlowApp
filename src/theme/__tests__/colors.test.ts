@@ -1,4 +1,4 @@
-import { dark, dimmedOpacity, instrumentColors, light, type Colors } from '../colors';
+import { dark, dimmedOpacity, instrumentColors, light, paper, paperGuitar, paperPiano, type Colors } from '../colors';
 
 function brightness(hex: string): number {
   const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
@@ -41,6 +41,15 @@ test.each([['dark', dark], ['light', light]] as const)('dimmed practice lines ar
     const mixed = channels(colors[name]).map((value, i) => Math.round(value * part + (behind[i] ?? 0) * (1 - part)));
     expect(contrast(`#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`, colors.background)).toBeGreaterThanOrEqual(3);
   }
+});
+
+test('everything on paper is readable', () => {
+  for (const text of [paper.text, paper.textSecondary, paper.chord]) expect(contrast(text, paper.background)).toBeGreaterThanOrEqual(4.5);
+  for (const colors of [paperGuitar, paperPiano]) expect(contrast(colors.onGold, colors.gold)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(paperGuitar.gold, paperGuitar.fretboard)).toBeGreaterThanOrEqual(4.5);
+  // A marked key also has to differ from both kinds of keys on a printer without colours.
+  expect(contrast(paperPiano.gold, paperPiano.ivory)).toBeGreaterThanOrEqual(1.8);
+  expect(contrast(paperPiano.gold, paperPiano.ebony)).toBeGreaterThanOrEqual(4.5);
 });
 
 test('the instrument drawings are readable', () => {
