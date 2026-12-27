@@ -8,7 +8,8 @@ import { readSong } from '@/song/upgrade';
 const FORMAT = 'chordflow-backup';
 const VERSION = 1;
 
-export type BackupSettings = Pick<AppPrefs, 'chordNaming' | 'theme'>;
+/** Every app setting, except the date of the last export. */
+export type BackupSettings = Omit<AppPrefs, 'lastExportAt'>;
 export type BackupSong = { updatedAt: string; view: SongViewPrefs; song: SongDoc };
 export type Backup = { createdAt: string; settings: BackupSettings; songs: BackupSong[] };
 export type DamagedSong = { title: string; problem: string };
@@ -19,11 +20,14 @@ export type ReadBackupResult =
   | { status: 'invalid'; problem: string };
 
 const date = z.iso.datetime();
-const settingsSchema = appPrefsSchema.pick({ chordNaming: true, theme: true });
+const settingsSchema = appPrefsSchema.omit({ lastExportAt: true });
 const fileSchema = z.object({ createdAt: date, songs: z.array(z.unknown()) });
 
 const asObject = (value: unknown): Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+
+/** Also drops whatever isn't a setting for the backup. */
+export const backupSettings = (prefs: AppPrefs): BackupSettings => settingsSchema.parse(prefs);
 
 export function writeBackup({ createdAt, settings, songs }: Backup): string {
   return JSON.stringify({ format: FORMAT, version: VERSION, createdAt, settings, songs }, null, 1);

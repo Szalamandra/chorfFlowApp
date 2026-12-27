@@ -9,6 +9,7 @@
 // key:<name>           press Enter, Backspace, Home, End, ArrowLeft or ArrowRight
 // reload               reload the page        shot:<file>          save a phone-sized screenshot
 // text                 print the page's text  expect:<text>        stop with an error if the text is missing
+// eval:<file>          run a script in the page and print what it returns, for measuring
 //
 // upload:<file>        choose a file; put it right after the click that asks for one
 // download:<folder>    save the page's downloads in this folder
@@ -162,6 +163,11 @@ try {
       if (!codes[name]) throw new Error(`Unknown key "${name}".`);
       await press(name, codes[name], name === 'Enter' ? '\r' : undefined);
       await pause(200);
+    },
+    eval: async (file) => {
+      const { result, exceptionDetails } = await send('Runtime.evaluate', { expression: readFileSync(file, 'utf8'), returnByValue: true, awaitPromise: true });
+      if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+      console.log(JSON.stringify(result.value));
     },
     empty: async () => {},
     upload: async (file) => {

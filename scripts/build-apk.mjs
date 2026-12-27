@@ -99,7 +99,7 @@ if (!gradle.includes(shortNames)) writeFileSync(gradleFile, `${gradle}\n${shortN
 console.log(`Building the release APK for ${architecture}`);
 run(
   '.\\gradlew.bat',
-  [':app:assembleRelease', `-PreactNativeArchitectures=${architecture}`, '--max-workers=2', '--console=plain'],
+  [':app:assembleRelease', `-PreactNativeArchitectures=${architecture}`, '--max-workers=2', '--build-cache', '--console=plain'],
   {
     cwd: join(copy, 'android'),
     env: {

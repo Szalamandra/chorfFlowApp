@@ -127,11 +127,11 @@ describe('table setup', () => {
 describe('settings', () => {
   test('start with English chord names and are remembered', async () => {
     const { prefs, songs } = await setUp();
-    expect(await prefs.loadApp()).toEqual({ chordNaming: 'english', theme: 'dark', lastExportAt: null });
+    expect(await prefs.loadApp()).toEqual({ chordNaming: 'english', theme: 'dark', countdown: 0, lastExportAt: null });
     await prefs.updateApp({ chordNaming: 'hungarian' });
-    expect(await prefs.loadApp()).toEqual({ chordNaming: 'hungarian', theme: 'dark', lastExportAt: null });
+    expect(await prefs.loadApp()).toEqual({ chordNaming: 'hungarian', theme: 'dark', countdown: 0, lastExportAt: null });
     await prefs.updateApp({ theme: 'light' });
-    expect(await prefs.loadApp()).toEqual({ chordNaming: 'hungarian', theme: 'light', lastExportAt: null });
+    expect(await prefs.loadApp()).toEqual({ chordNaming: 'hungarian', theme: 'light', countdown: 0, lastExportAt: null });
 
     await songs.save(lyricsSample);
     expect(await prefs.loadSongView(lyricsSample.id)).toEqual(DEFAULT_VIEW);

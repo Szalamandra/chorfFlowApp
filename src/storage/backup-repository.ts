@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 
-import { readBackup, writeBackup, type Backup } from '@/backup/format';
+import { backupSettings, readBackup, writeBackup, type Backup } from '@/backup/format';
 import { planRestore, type LibrarySong, type RestoreMode, type RestorePlan } from '@/backup/plan-restore';
 import { songViewPrefsSchema } from '@/settings/prefs';
 
@@ -26,9 +26,9 @@ async function readLibrary(sql: SqlConnection): Promise<LibraryRow[]> {
 }
 
 async function makeBackup(sql: SqlConnection, library: LibraryRow[], createdAt: string): Promise<Backup> {
-  const { chordNaming, theme } = await readAppPrefs(sql);
+  const settings = backupSettings(await readAppPrefs(sql));
   const songs = library.flatMap(({ song, updatedAt, view, deleted }) => (song && !deleted ? [{ updatedAt, view, song }] : []));
-  return { createdAt, settings: { chordNaming, theme }, songs };
+  return { createdAt, settings, songs };
 }
 
 async function applyPlan(sql: SqlConnection, plan: RestorePlan, at: string): Promise<void> {

@@ -30,7 +30,7 @@ const inApp = (song: SongDoc, extra: Partial<LibrarySong> = {}): LibrarySong => 
 
 const backupOf = (...songs: SongDoc[]): Backup => ({
   createdAt: CREATED,
-  settings: { chordNaming: 'hungarian', theme: 'light' },
+  settings: { chordNaming: 'hungarian', theme: 'light', countdown: 5 },
   songs: songs.map(inFile),
 });
 
@@ -154,8 +154,8 @@ describe('backup file', () => {
   });
 
   test.each([
-    [{ chordNaming: 'klingon', theme: 'light' }, { chordNaming: 'english', theme: 'light' }],
-    [{ chordNaming: 'hungarian', theme: 7 }, { chordNaming: 'hungarian', theme: 'dark' }],
+    [{ chordNaming: 'klingon', theme: 'light' }, { chordNaming: 'english', theme: 'light', countdown: 0 }],
+    [{ chordNaming: 'hungarian', theme: 7 }, { chordNaming: 'hungarian', theme: 'dark', countdown: 0 }],
   ])('a damaged settings value falls back on its own: %j', (stored, expected) => {
     const result = readOk(JSON.stringify({ ...fileJson(), settings: stored }));
     expect(result.backup.settings).toEqual(expected);
@@ -297,7 +297,7 @@ describe('restore: replace', () => {
 
   test('app settings are taken from the file', () => {
     const plan = planRestore([], backupOf(lyricsSample), 'replace', ids());
-    expect(plan.settings).toEqual({ chordNaming: 'hungarian', theme: 'light' });
+    expect(plan.settings).toEqual({ chordNaming: 'hungarian', theme: 'light', countdown: 5 });
   });
 });
 

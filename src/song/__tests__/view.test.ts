@@ -57,7 +57,8 @@ describe('views', () => {
 
 describe('view settings', () => {
   const layers: Layers = { details: true, labels: true, lyrics: true, chords: true, diagrams: false };
-  const defaults = { transpose: 0, fontSize: 20, instrument: 'guitar', layers };
+  const practice = { fontSize: 26, seconds: null };
+  const defaults = { transpose: 0, fontSize: 20, instrument: 'guitar', layers, practice };
 
   test('a new song starts with Guitar and every layer on except the diagrams', () => {
     expect(songViewPrefsSchema.parse({})).toEqual(defaults);
@@ -84,6 +85,7 @@ describe('view settings', () => {
         fontSize: 30,
         instrument: 'piano',
         layers: { ...stored, [key]: layers[key] },
+        practice,
       });
     }
   });
@@ -95,8 +97,15 @@ describe('view settings', () => {
         fontSize: 18,
         instrument: 'piano',
         layers,
+        practice,
       });
     }
+  });
+
+  test('damaged practice settings fall back one by one', () => {
+    expect(songViewPrefsSchema.parse({ practice: { fontSize: 34, seconds: 'broken' } }).practice).toEqual({ fontSize: 34, seconds: null });
+    expect(songViewPrefsSchema.parse({ practice: { fontSize: 0, seconds: 210 } }).practice).toEqual({ fontSize: 26, seconds: 210 });
+    expect(songViewPrefsSchema.parse({ fontSize: 24, practice: 7 })).toEqual({ ...defaults, fontSize: 24 });
   });
 });
 

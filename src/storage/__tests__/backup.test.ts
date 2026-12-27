@@ -39,7 +39,7 @@ async function setUp({ sqlite = new DatabaseSync(':memory:'), failOn = () => fal
 }
 
 const retitled = (song: SongDoc, title: string): SongDoc => ({ ...song, meta: { ...song.meta, title } });
-const VIEW: SongViewPrefs = { ...DEFAULT_VIEW, transpose: -3, fontSize: 34, layers: { ...DEFAULT_VIEW.layers, chords: false } };
+const VIEW: SongViewPrefs = { ...DEFAULT_VIEW, transpose: -3, fontSize: 34, layers: { ...DEFAULT_VIEW.layers, chords: false }, practice: { fontSize: 39, seconds: 225 } };
 
 function parsed(text: string): Backup {
   const result = readBackup(text);
@@ -51,7 +51,7 @@ async function filled() {
   const app = await setUp();
   await app.songs.add(lyricsSample, VIEW);
   await app.songs.save(instrumentalSample);
-  await app.prefs.updateApp({ chordNaming: 'hungarian', theme: 'light' });
+  await app.prefs.updateApp({ chordNaming: 'hungarian', theme: 'light', countdown: 10 });
   return app;
 }
 
@@ -67,7 +67,7 @@ test('export and restore into an empty app give identical songs, dates and setti
   expect(await fresh.songs.list()).toEqual(await old.songs.list());
   for (const song of [lyricsSample, instrumentalSample]) expect(await fresh.songs.load(song.id)).toEqual({ status: 'ok', song });
   expect(await fresh.prefs.loadSongView(lyricsSample.id)).toEqual(VIEW);
-  expect(await fresh.prefs.loadApp()).toEqual({ chordNaming: 'hungarian', theme: 'light', lastExportAt: file.createdAt });
+  expect(await fresh.prefs.loadApp()).toEqual({ chordNaming: 'hungarian', theme: 'light', countdown: 10, lastExportAt: file.createdAt });
   expect({ ...parsed((await fresh.backups.create()).text), createdAt: '' }).toEqual({ ...file, createdAt: '' });
 });
 
@@ -149,7 +149,7 @@ test('a Phase 1 database opens with its songs and settings', async () => {
   const app = await setUp({ sqlite });
   expect(await app.songs.load(lyricsSample.id)).toEqual({ status: 'ok', song: lyricsSample });
   expect(await app.prefs.loadSongView(lyricsSample.id)).toEqual(VIEW);
-  expect(await app.prefs.loadApp()).toEqual({ chordNaming: 'hungarian', theme: 'dark', lastExportAt: null });
+  expect(await app.prefs.loadApp()).toEqual({ chordNaming: 'hungarian', theme: 'dark', countdown: 0, lastExportAt: null });
   expect(await app.backups.lastSnapshot()).toBeNull();
 });
 

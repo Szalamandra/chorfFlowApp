@@ -4,7 +4,7 @@ ChordFlow is a private Android app for writing, practising and printing song she
 
 This plan replaces the earlier drafts in [docs/archive/](docs/archive/). Don't build from those. The rules that apply to every phase are in [CLAUDE.md](CLAUDE.md).
 
-**Status:** Phases 1 to 4 are built and work in the browser preview. Still open are their checks on a phone: songs survive closing and reopening the app (Phase 1), export, uninstall, reinstall and import give identical songs (Phase 2), long accented lines wrap with every chord in place (Phase 3), and entering a full song with the phone's keyboard, then force-closing the app, loses at most the last moment of typing (Phase 4). The three open Phase 0 phone checks are listed under the phases that need them.
+**Status:** Phases 1 to 5 are built and work in the browser preview. Still open are their checks on a phone: songs survive closing and reopening the app (Phase 1), export, uninstall, reinstall and import give identical songs (Phase 2), long accented lines wrap with every chord in place (Phase 3), entering a full song with the phone's keyboard, then force-closing the app, loses at most the last moment of typing (Phase 4), and a full song scrolls smoothly to the end without the screen turning off (Phase 5). The three open Phase 0 phone checks are listed under the phases that need them.
 
 ## Scope
 
@@ -152,6 +152,20 @@ type PianoBlock = {
 - On the Guitar side, chords and key are moved by the chosen transpose. On the Piano side, they are moved by the transpose plus the capo.
 - The title is always shown. Hiding a layer never changes the song.
 
+**Practice**
+- The reading guide is a fixed height on the screen, about a third of the way down. The line at the guide is the last one whose top has reached it. In a gap between two lines, it is still the line above the gap. Before the first line, it is the first line.
+- The length of the song is the time from the top of the first line to the bottom of the last one at the guide, at an even speed. It is a view setting, so the text size, the screen and the shown layers never change how long the song takes.
+- Until a length is set, it is estimated as 6 seconds for each line on the screen, and shown with "about". A length is at least 0:10 and at most 60:00, also when it is estimated.
+- A length is typed as minutes and seconds, `3:45`. `3.45` and `3,45` mean the same, because a number keyboard may have no colon. Seconds have two digits and stay below 60. A number on its own means minutes.
+- The − and + buttons go to the next lower or higher multiple of 5 seconds.
+- A tap on the text brings that point to the guide. Playing goes on from there, and a paused song stays paused. A tap in a gap leads to the top of the next line. A tap above the first line leads to its top, and a tap below the last line leads to the top of the last line.
+- While a finger moves the text, playing waits. It then goes on from the new place.
+- Scrolling stops when the bottom of the last line reaches the guide. Play then starts again from the first line.
+- When the text size, the shown layers or the screen change, the same line stays at the guide, at the same part of its height. If that line is no longer shown, the top of the nearest line before it takes its place, or else the top of the first line.
+- The countdown is a setting for all songs, and is off at first. It runs only when playing starts at the first line.
+- Playing waits while a panel is open, and stops when the app goes to the background. The screen stays on as long as the practice page is open.
+- The practice page has its own text size for each song.
+
 **The notes of a chord**
 - They are listed from the root upwards, in English spelling, such as C E G for C and B D F# for Bm.
 - A double sharp or double flat is written as the plain note: the last note of Cdim7 is A, not Bbb.
@@ -209,8 +223,8 @@ type PianoBlock = {
 | Table | Contents |
 |---|---|
 | `songs` | `id`, `doc` (the song as JSON), `schema_version`, `revision`, `deleted_at`, plus copies of title, artist, kind, key, BPM and updated date for the library list |
-| `song_view_prefs` | Per song: visible layers, instrument, transpose, font size, and from Phase 5 the scroll speed |
-| `app_prefs` | Theme, chord naming, PDF defaults, date of the last export |
+| `song_view_prefs` | Per song: visible layers, instrument, transpose, font size, and for practice the text size and the length of the song |
+| `app_prefs` | Theme, chord naming, countdown, PDF defaults, date of the last export |
 | `restore_snapshots` | The last three copies of the library, each made just before a restore |
 
 - The library columns are written from the document in the same statement that saves it, so they can't drift apart.
@@ -328,8 +342,9 @@ Built on the look in [design/design.md](design/design.md), which replaces the fi
 ### Phase 5: Practice
 
 - Large text, dark by default, using the layers chosen for the song
-- Autoscroll with start, pause, reset, speed and an optional countdown
-- A fixed reading guide on the screen. The line at the guide is large and bright with a soft gold glow, and the others are dimmed. It marks where to read and doesn't claim to follow the music.
+- Autoscroll with a play button, back to the start, the length of the song instead of a speed, and an optional countdown
+- A tap on the text goes on from that point
+- A fixed reading guide on the screen. The line at the guide is bright with a soft gold glow, and the others are dimmed. All lines keep the same size, so the text never jumps. It marks where to read and doesn't claim to follow the music.
 - The screen stays awake
 
 **Done when** a full song scrolls smoothly from start to end without the screen turning off.
@@ -393,7 +408,7 @@ Notes are shown on a labelled grid, not as sheet music.
 | State | `zustand`, `immer` |
 | Validation | `zod` |
 | PDF | `expo-print`, from HTML and CSS |
-| Practice | `expo-keep-awake` |
+| Practice | `react-native-reanimated` for the scrolling, `react-native-gesture-handler` for taps, `expo-keep-awake` |
 | Chord theory | `tonal` |
 | Guitar shapes | `@tombatossals/chords-db` (MIT), with every shape checked by the app |
 | Diagrams | SVG drawn by the app, shown with `react-native-svg` |

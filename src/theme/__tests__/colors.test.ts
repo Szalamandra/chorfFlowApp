@@ -1,4 +1,4 @@
-import { dark, instrumentColors, light, type Colors } from '../colors';
+import { dark, dimmedOpacity, instrumentColors, light, type Colors } from '../colors';
 
 function brightness(hex: string): number {
   const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {
@@ -30,6 +30,17 @@ describe.each([['dark', dark], ['light', light]] as const)('%s theme', (_, color
   test.each(PAIRS)('%s is readable on %s', (text, behind) => {
     expect(contrast(colors[text], colors[behind])).toBeGreaterThanOrEqual(4.5);
   });
+});
+
+// Practice text is large, and WCAG AA asks for at least 3 for that.
+test.each([['dark', dark], ['light', light]] as const)('dimmed practice lines are readable in the %s theme', (_, colors) => {
+  const part = dimmedOpacity(colors);
+  const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const behind = channels(colors.background);
+  for (const name of ['text', 'accentText'] as const) {
+    const mixed = channels(colors[name]).map((value, i) => Math.round(value * part + (behind[i] ?? 0) * (1 - part)));
+    expect(contrast(`#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`, colors.background)).toBeGreaterThanOrEqual(3);
+  }
 });
 
 test('the instrument drawings are readable', () => {

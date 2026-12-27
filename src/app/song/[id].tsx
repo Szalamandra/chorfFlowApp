@@ -15,6 +15,7 @@ import { createTransposer, formatTones } from '@/music/transpose';
 import type { SongViewPrefs } from '@/settings/prefs';
 import { useSettings } from '@/settings/settings-context';
 import type { Chord } from '@/song/schema';
+import { showSong } from '@/song/shown';
 import { shownShift, viewOf, withView, type ViewName } from '@/song/view';
 import { getStorage } from '@/storage/expo-database';
 import { useSong } from '@/storage/use-song';
@@ -59,6 +60,8 @@ export default function SongScreen() {
 
   const shown = createTransposer(song, shownShift(capo, view));
   const heading = [shown.key && `Key ${formatKey(shown.key, naming)}`, (transpose !== 0 || !shown.key) && formatTones(transpose)].filter(Boolean).join(', ');
+
+  const canPractise = showSong(song, view, naming).sections.some(({ lines }) => lines.length > 0);
 
   const edit = () => router.push({ pathname: '/edit/[id]', params: { id } });
 
@@ -112,7 +115,7 @@ export default function SongScreen() {
         <Button small label="Display" onPress={() => setOpen({ panel: 'display' })} />
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingTop: 12, paddingBottom: 48 + bottom }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingTop: 12, paddingBottom: 96 + bottom }} keyboardShouldPersistTaps="handled">
         <SongView
           song={song}
           view={view}
@@ -121,6 +124,12 @@ export default function SongScreen() {
           onAddWords={edit}
         />
       </ScrollView>
+
+      {canPractise && (
+        <View style={[styles.practice, { right: 16 + right, bottom: 16 + bottom }]}>
+          <Button label="Practice" icon="play" kind="main" onPress={() => router.push({ pathname: '/practice/[id]', params: { id } })} />
+        </View>
+      )}
 
       {open?.panel === 'display' && <DisplaySheet view={view} onChange={changeView} onClose={() => setOpen(null)} />}
       {open?.panel === 'chord' && (
@@ -167,6 +176,8 @@ const useStyles = themed((c) => ({
   // Two rows on a phone held upright, one row in landscape.
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   keys: { flexDirection: 'row', gap: 4 },
+  // Floats over the song, so it takes no height away in landscape.
+  practice: { position: 'absolute' },
   headerButton: { minHeight: 48, paddingHorizontal: 16, justifyContent: 'center' },
   headerLabel: { color: c.accentText, fontSize: 16, fontWeight: '600' },
 }));

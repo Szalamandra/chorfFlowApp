@@ -19,6 +19,8 @@ export type Colors = {
   error: string;
   /** The soft light around the main button. */
   glow: string;
+  /** Lies behind the line at the reading guide. */
+  lit: string;
   /** Darkens the page behind a panel. */
   shade: string;
 };
@@ -37,6 +39,7 @@ export const dark: Colors = {
   success: '#7FB069',
   error: '#D9644A',
   glow: 'rgba(233, 169, 58, 0.28)',
+  lit: 'rgba(233, 169, 58, 0.1)',
   shade: 'rgba(0, 0, 0, 0.65)',
 };
 
@@ -54,8 +57,12 @@ export const light: Colors = {
   success: '#4A6B34',
   error: '#A8391F',
   glow: 'rgba(143, 94, 18, 0.18)',
+  lit: 'rgba(255, 253, 248, 0.8)',
   shade: 'rgba(27, 26, 23, 0.5)',
 };
+
+/** How strongly practice mode shows the lines that aren't at the reading guide. They stay readable, because a player reads ahead. */
+export const dimmedOpacity = (colors: Colors) => (colors === dark ? 0.5 : 0.75);
 
 /** The instrument drawings look the same on both themes. */
 export const instrumentColors = {

@@ -24,6 +24,8 @@ description: Check a ChordFlow screen in the browser preview by clicking, typing
 - Type into fields by their accessibility label: `fill:Title=text`. `click:` finds an element by its text or its accessibility label.
 - To test typing, `click:` a line and use `type:` and `key:`, which press real keys. In the editor every word is an element of its own, so click one word, not the whole line.
 - The library draws only the songs near the screen. Use `fill:Search songs=` before clicking a song.
+- To measure something, such as speed or the place of a line, write a small script in the session's temporary folder and run it in the page with `eval:<file>`. It can return a promise.
+- The browser reports when an element changes size, but not when it only moves. Don't rely on `y` from `onLayout`.
 - Backups: `download:<folder>` before the export, and `upload:<file>` right after `click:Choose file`. Start with `empty` for a library without songs, like a newly installed app. `empty` deletes only this tool's own browser data.
 - Check a changed screen in both themes (`theme:light`) and, for the song page, on its side: `size:915x412`.
 - The preview can't show the real PDF, sharing, or touch accuracy. Those need a phone.
