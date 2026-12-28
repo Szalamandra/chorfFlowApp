@@ -1,5 +1,5 @@
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { Stack, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -7,12 +7,15 @@ import { ChoiceRow } from '@/components/choice-row';
 import { Field } from '@/components/field';
 import { Note } from '@/components/note';
 import { PdfPage, type PdfSource } from '@/components/pdf-page';
+import { Problem } from '@/components/problem';
 import { fileName, orderSongs } from '@/pdf/content';
 import type { PrintedSong } from '@/pdf/template';
+import { notSaved } from '@/problem';
 import type { SongbookPrefs } from '@/settings/prefs';
 import { useSettings } from '@/settings/settings-context';
 import { getStorage } from '@/storage/expo-database';
 import type { SongSummary } from '@/storage/song-repository';
+import { useLoaded } from '@/storage/use-loaded';
 import { themed } from '@/theme';
 
 const NO_TITLE = 'Songbook';
@@ -31,23 +34,19 @@ async function loadSongs(chosen: readonly SongSummary[], title: string): Promise
   return { songs: printed, book: title, name: fileName(title), warning };
 }
 
+const listSongs = () => getStorage().then(({ songs }) => songs.list());
+
 export default function SongbookScreen() {
   const styles = useStyles();
   const router = useRouter();
   const { settings, update } = useSettings();
   const { songbook } = settings;
-  const [library, setLibrary] = useState<SongSummary[] | null>(null);
+  const { data: library, problem: unread, reload } = useLoaded(listSongs);
   const [title, setTitle] = useState(songbook.title);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const failed = (error: unknown) => setProblem(error instanceof Error ? error.message : String(error));
-  useFocusEffect(
-    useCallback(() => {
-      getStorage().then(({ songs }) => songs.list()).then(setLibrary, failed);
-    }, []),
-  );
   const change = (changes: Partial<SongbookPrefs>) => {
-    update({ songbook: { ...songbook, title, ...changes } }).then(() => setProblem(null), failed);
+    update({ songbook: { ...songbook, title, ...changes } }).then(() => setProblem(null), (error: unknown) => setProblem(notSaved(error)));
   };
 
   const byId = new Map(library?.map((song) => [song.id, song]));
@@ -59,10 +58,11 @@ export default function SongbookScreen() {
       <Stack.Screen options={{ title: 'Songbook' }} />
       <PdfPage
         view={null}
-        tabs
+        parts={{ tabs: true, piano: true }}
         load={() => loadSongs(chosen, title.trim() || NO_TITLE)}
         missing={library && chosen.length === 0 ? 'Choose the songs first.' : undefined}>
         {problem && <Note kind="danger">{problem}</Note>}
+        {unread && <Problem text={`Your songs could not be loaded. Details: ${unread}`} retry={reload} />}
         <Field
           label="Title"
           placeholder={NO_TITLE}

@@ -1,8 +1,9 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { formatLength } from '@/practice/length';
 import { themed, useColors } from '@/theme';
 
+import { FixedText } from '../fixed-text';
 import { Icon, type IconName } from '../icon';
 
 type Props = {
@@ -39,8 +40,8 @@ export function Controls({ playing, passed, length, estimated, aside, onPlay, on
       <View style={styles.group}>
         <IconButton icon="minus" label="Shorter song, scrolls faster" onPress={() => onStep(-1)} />
         <Pressable accessibilityRole="button" accessibilityLabel={`Song length ${estimated ? 'about ' : ''}${time}`} onPress={onLength} style={styles.length}>
-          <Text style={styles.passed}>{`${formatLength(passed)} of${estimated ? ' about' : ''}`}</Text>
-          <Text style={styles.total}>{time}</Text>
+          <FixedText style={styles.passed}>{`${formatLength(passed)} of${estimated ? ' about' : ''}`}</FixedText>
+          <FixedText style={styles.total}>{time}</FixedText>
         </Pressable>
         <IconButton icon="plus" label="Longer song, scrolls slower" onPress={() => onStep(1)} />
       </View>

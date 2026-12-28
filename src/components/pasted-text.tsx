@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { formatChord, type ChordNaming } from '@/music/chord';
 import { importText, moveRoles, usesHungarianNames, type ImportedText, type LineRole, type SourceLine } from '@/song/import-text';
 import { themed } from '@/theme';
+import { useTextScale } from '@/theme/text-scale';
 
 import { Button } from './button';
 import { ChoiceRow } from './choice-row';
@@ -61,6 +62,7 @@ type PreviewProps = Pasted & {
 /** Shows how the text will be saved, and lets a line be switched when it was read wrongly. */
 function PastedPreview({ text, naming, roles, onNaming, onSwitch }: PreviewProps) {
   const styles = useStyles();
+  const fontSize = 17 * useTextScale();
   const { sections, sources } = readPasted({ text, naming, roles });
   const switchLine = (key: string) => {
     const source = sources.get(key);
@@ -99,7 +101,7 @@ function PastedPreview({ text, naming, roles, onNaming, onSwitch }: PreviewProps
               (block) =>
                 block.type === 'lyric' && (
                   <Pressable key={block.id} accessibilityRole="button" onPress={() => switchLine(block.id)} style={styles.line}>
-                    <SongLine text={block.text} chords={block.chords.map((c) => ({ at: c.at, name: formatChord(c.chord, naming) }))} fontSize={17} />
+                    <SongLine text={block.text} chords={block.chords.map((c) => ({ at: c.at, name: formatChord(c.chord, naming) }))} fontSize={fontSize} />
                   </Pressable>
                 ),
             )}

@@ -1,8 +1,28 @@
 // Written from "Practice" in PLAN.md.
 import { estimateLength, formatLength, MAX_SECONDS, MIN_SECONDS, parseLength, stepLength } from '@/practice/length';
-import { advance, landing, lineAt, range, samePlace, stack, timeAt, type LineBox } from '@/practice/scroll';
+import { lineAt, stack, usualHeight, type LineBox } from '@/practice/scroll';
+import { buildTimeline, evenShares, placeAt, sameTime, tapTime, timeAt as timelineTimeAt } from '@/practice/timeline';
 
 const box = (id: string, top: number, bottom: number): LineBox => ({ id, top, bottom });
+
+/** A song without times, which scrolls evenly. */
+const even = (lines: LineBox[], length: number) =>
+  buildTimeline({ clock: 'height', shares: evenShares(lines), stops: [], lines, length, repeats: true });
+const timeAt = (lines: LineBox[], y: number, length: number) => timelineTimeAt(even(lines, length), y, 0);
+/** Where the text is after `seconds` more. */
+const advance = (lines: LineBox[], y: number, seconds: number, length: number) => {
+  const song = even(lines, length);
+  return placeAt(song, Math.min(length, timelineTimeAt(song, y, 0) + seconds));
+};
+/** The point that a tap at `y` brings to the guide. */
+const landing = (lines: LineBox[], y: number) => {
+  const song = even(lines, 100);
+  return placeAt(song, tapTime(song, 0, y, 0));
+};
+const samePlace = (before: LineBox[], after: LineBox[], y: number) => {
+  const [old, now] = [even(before, 100), even(after, 70)];
+  return placeAt(now, sameTime(old, now, timelineTimeAt(old, y, 0)));
+};
 
 // Two lines that touch, then a gap from 200 to 220, then a third line.
 const LINES = [box('a', 100, 140), box('b', 140, 200), box('c', 220, 260)];
@@ -130,11 +150,6 @@ describe('the reading guide', () => {
     expect(lineAt([], 0)).toBe(-1);
     expect(lineAt([], 100)).toBe(-1);
   });
-
-  test('the range is from the top of the first line to the bottom of the last', () => {
-    expect(range(LINES)).toEqual({ start: 100, end: 260 });
-    expect(range(ONE)).toEqual({ start: 40, end: 90 });
-  });
 });
 
 describe('scrolling', () => {
@@ -213,12 +228,12 @@ describe('a tap', () => {
     [261, 220],
     [999, 220],
   ])('at %d brings %d to the guide', (y, expected) => {
-    expect(landing(LINES, y)).toBe(expected);
+    expect(landing(LINES, y)).toBeCloseTo(expected);
   });
 
   test('above and below a single line leads to its top', () => {
     expect(landing(ONE, 0)).toBe(40);
-    expect(landing(ONE, 75)).toBe(75);
+    expect(landing(ONE, 75)).toBeCloseTo(75);
     expect(landing(ONE, 200)).toBe(40);
   });
 });
@@ -256,6 +271,24 @@ describe('"the same line stays at the guide, at the same part of its height"', (
   });
 });
 
+describe('usualHeight', () => {
+  const items = ['head', 'a', 'b', 'c', 'd'].map((id, i) => ({ id, gap: 0, isLine: i > 0 }));
+
+  test('is unknown until everything at the start of the page has been drawn', () => {
+    expect(usualHeight(items, new Map(), 3)).toBeUndefined();
+    expect(usualHeight(items, new Map([['head', 200], ['a', 40]]), 3)).toBeUndefined();
+  });
+
+  test('is the average of the drawn lines, without the heading', () => {
+    expect(usualHeight(items, new Map([['head', 200], ['a', 40], ['b', 60]]), 3)).toBe(50);
+    expect(usualHeight(items, new Map([['head', 200], ['a', 40], ['b', 60], ['c', 80]]), 3)).toBe(60);
+  });
+
+  test('a song with only a heading has none', () => {
+    expect(usualHeight(items.slice(0, 1), new Map([['head', 200]]), 3)).toBeUndefined();
+  });
+});
+
 describe('stack', () => {
   const items = [
     { id: 'head', gap: 0, isLine: false },
@@ -275,5 +308,7 @@ describe('stack', () => {
   test('nothing is placed while a height is missing', () => {
     expect(stack(items, new Map([['head', 100], ['a', 40], ['b', 60]]))).toBeNull();
     expect(stack([], new Map())).toEqual([]);
+    // A long song is drawn in steps. The lines that aren't there yet take the usual height.
+    expect(stack(items, new Map([['head', 100], ['a', 40], ['b', 60]]), 50)).toHaveLength(items.filter(({ isLine }) => isLine).length);
   });
 });

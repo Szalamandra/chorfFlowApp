@@ -1,8 +1,9 @@
 // Written from the "PDF" and "Songbook" sections of PLAN.md.
-import { fileName, firstChoice, orderSongs, printedView, withContent, type PdfChoice, type PdfContent, type PdfView } from '@/pdf/content';
+import { contentsFor, fileName, firstChoice, orderSongs, printedView, switchesFor, withContent, type PdfChoice, type PdfContent, type PdfView } from '@/pdf/content';
 import { DEFAULT_VIEW, type Instrument, type Layers } from '@/settings/prefs';
 
-const CONTENTS: PdfContent[] = ['screen', 'lyrics', 'chords', 'guitar', 'tab', 'piano'];
+const CONTENTS: PdfContent[] = ['screen', 'lyrics', 'chords', 'guitar', 'tab', 'piano', 'notes', 'full'];
+const FOR: Partial<Record<PdfContent, Instrument>> = { guitar: 'guitar', tab: 'guitar', full: 'guitar', piano: 'piano', notes: 'piano' };
 const INSTRUMENTS: Instrument[] = ['guitar', 'piano'];
 const PLACES = ['top', 'last'] as const;
 
@@ -12,7 +13,7 @@ const view = (layers: Partial<Layers> = {}, instrument: Instrument = 'guitar', t
   instrument,
 });
 
-const choice = (more: Partial<PdfChoice> = {}): PdfChoice => ({ content: 'screen', details: true, labels: true, tabs: true, diagrams: 'off', ...more });
+const choice = (more: Partial<PdfChoice> = {}): PdfChoice => ({ content: 'screen', details: true, labels: true, tabs: true, piano: true, diagrams: 'off', ...more });
 
 const VIEWS: [string, Partial<Layers>][] = [
   ['the usual layers', {}],
@@ -35,13 +36,15 @@ describe('printedView', () => {
       layers: {
         details: false,
         labels: true,
-        lyrics: content === 'screen' ? screen.layers.lyrics : content !== 'tab',
-        chords: content === 'screen' ? screen.layers.chords : content !== 'lyrics' && content !== 'tab',
+        lyrics: content === 'screen' ? screen.layers.lyrics : !['tab', 'notes'].includes(content),
+        chords: content === 'screen' ? screen.layers.chords : !['lyrics', 'tab', 'notes'].includes(content),
         tabs: true,
+        piano: true,
         diagrams: false,
       },
       transpose: -4,
-      instrument: content === 'tab' ? 'guitar' : content === 'guitar' || content === 'piano' ? content : instrument,
+      instrument: FOR[content] ?? instrument,
+      ...(content === 'full' ? { everyPart: true } : {}),
     });
     expect(screen).toEqual(before);
   });
@@ -58,21 +61,54 @@ describe('printedView', () => {
   });
 });
 
+describe('what is offered', () => {
+  const both = { tabs: true, piano: true };
+
+  test('"Guitar tab", "Piano notes" and "Full arrangement" need a song that has what they show, and no songbook', () => {
+    const extra = (tabs: boolean, piano: boolean, single = true) =>
+      contentsFor({ tabs, piano }, single ? view() : null).filter((content) => ['tab', 'notes', 'full'].includes(content));
+    expect(extra(false, false)).toEqual([]);
+    expect(extra(true, false)).toEqual(['tab']);
+    expect(extra(false, true)).toEqual(['notes']);
+    expect(extra(true, true)).toEqual(['tab', 'notes', 'full']);
+    expect(extra(true, true, false)).toEqual([]);
+    expect(contentsFor(both, view()).toSorted()).toEqual(CONTENTS.toSorted());
+    // Without any words, a chart leaves "Lyrics" empty. A songbook has other songs too.
+    expect(contentsFor({ tabs: false, piano: false, onlyCharts: true }, view())).not.toContain('lyrics');
+    expect(contentsFor({ tabs: false, piano: false, onlyCharts: true }, null)).toContain('lyrics');
+  });
+
+  test('only switches that change something are offered', () => {
+    for (const content of CONTENTS)
+      for (const instrument of INSTRUMENTS) {
+        const side = FOR[content] ?? instrument;
+        const alone = content === 'tab' || content === 'notes';
+        const expected = alone ? { tabs: false, piano: false } : content === 'full' ? both : { tabs: side === 'guitar', piano: side === 'piano' };
+        expect({ content, instrument, ...switchesFor(both, content, view({}, instrument)) }).toEqual({ content, instrument, ...expected });
+        expect(switchesFor({ tabs: false, piano: false }, content, view({}, instrument))).toEqual({ tabs: false, piano: false });
+      }
+    expect(switchesFor(both, 'chords', null)).toEqual(both);
+    expect(switchesFor(both, 'guitar', null)).toEqual({ tabs: true, piano: false });
+    expect(switchesFor(both, 'piano', null)).toEqual({ tabs: false, piano: true });
+  });
+});
+
 describe('firstChoice', () => {
   test.each(PLACES)('starts with what the song page shows, diagrams off (remembered place: %s)', (place) => {
     const screen = view({ details: false, labels: true, lyrics: false }, 'piano', 2);
 
-    expect(firstChoice(screen, place)).toEqual({ content: 'screen', details: false, labels: true, tabs: true, diagrams: 'off' });
+    expect(firstChoice(screen, place)).toEqual({ content: 'screen', details: false, labels: true, tabs: true, piano: true, diagrams: 'off' });
   });
 
   test.each(PLACES)('puts diagrams in the remembered place when the song page shows them: %s', (place) => {
     const screen = view({ details: true, labels: false, diagrams: true });
 
-    expect(firstChoice(screen, place)).toEqual({ content: 'screen', details: true, labels: false, tabs: true, diagrams: place });
+    expect(firstChoice(screen, place)).toEqual({ content: 'screen', details: true, labels: false, tabs: true, piano: true, diagrams: place });
+    expect(firstChoice(view({ tabs: false, piano: false }), place)).toMatchObject({ tabs: false, piano: false });
   });
 
   test.each(PLACES)('a songbook starts with details and labels on and diagrams off (remembered place: %s)', (place) => {
-    expect(firstChoice(null, place)).toEqual({ content: 'screen', details: true, labels: true, tabs: true, diagrams: 'off' });
+    expect(firstChoice(null, place)).toEqual({ content: 'screen', details: true, labels: true, tabs: true, piano: true, diagrams: 'off' });
   });
 });
 
@@ -81,31 +117,32 @@ describe('withContent', () => {
 
   test.each(sheets)('choosing the $content sheet switches diagrams on, at the $place', ({ content, place }) => {
     const start = choice({ details: false, labels: false });
-    const expected = { content, details: false, labels: false, tabs: content === 'guitar', diagrams: place };
+    const expected = { content, details: false, labels: false, tabs: true, piano: true, diagrams: place };
 
     expect(withContent(start, content, view(), place)).toEqual(expected);
     expect(withContent(start, content, null, place)).toEqual(expected);
   });
 
-  const unsheeted = (['lyrics', 'chords', 'tab'] as const).flatMap((content) => PLACES.map((place) => ({ content, place })));
+  const unsheeted = (['lyrics', 'chords', 'tab', 'notes', 'full'] as const).flatMap((content) => PLACES.map((place) => ({ content, place })));
 
   test.each(unsheeted)('choosing $content switches diagrams off (they were at the $place)', ({ content, place }) => {
     const start = choice({ content: 'guitar', labels: false, diagrams: place });
     const screen = view({ diagrams: true });
 
-    expect(withContent(start, content, screen, place)).toEqual({ content, details: true, labels: false, tabs: content !== 'lyrics', diagrams: 'off' });
+    expect(withContent(start, content, screen, place)).toEqual({ content, details: true, labels: false, tabs: content !== 'lyrics', piano: content !== 'lyrics', diagrams: 'off' });
   });
 
   test.each(PLACES)('"As on screen" goes back to the song page choice of diagrams (place: %s)', (place) => {
-    const sheet = choice({ content: 'piano', details: false, tabs: false, diagrams: place });
+    const sheet = choice({ content: 'piano', details: false, tabs: false, piano: false, diagrams: place });
     const lyrics = choice({ content: 'lyrics', labels: false });
 
-    expect(withContent(sheet, 'screen', view(), place)).toEqual({ content: 'screen', details: false, labels: true, tabs: true, diagrams: 'off' });
+    expect(withContent(sheet, 'screen', view(), place)).toEqual({ content: 'screen', details: false, labels: true, tabs: true, piano: true, diagrams: 'off' });
     expect(withContent(lyrics, 'screen', view({ diagrams: true, tabs: false }), place)).toEqual({
       content: 'screen',
       details: true,
       labels: false,
       tabs: false,
+      piano: true,
       diagrams: place,
     });
   });

@@ -1,7 +1,8 @@
 import { Stack } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useStore } from 'zustand';
 
+import { FixedText } from '@/components/fixed-text';
 import { openSong } from '@/storage/editor';
 import { themed } from '@/theme';
 
@@ -30,7 +31,7 @@ function HeaderButton({ label, gold = false, disabled = false, onPress }: { labe
   const styles = useStyles();
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.button, disabled && styles.disabled]}>
-      <Text style={[styles.label, gold && styles.gold]}>{label}</Text>
+      <FixedText style={[styles.label, gold && styles.gold]}>{label}</FixedText>
     </Pressable>
   );
 }

@@ -3,14 +3,14 @@ import { z } from 'zod';
 
 import { countLetters } from '@/music/graphemes';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const TICKS_PER_QUARTER = 480;
 
 const id = z.string().min(1);
 const wholeNumber = z.number().int();
 const note = z.string().regex(/^[A-G][#b]?$/);
 
-export const chordSchema = z.union([
+const chordSchema = z.union([
   z.strictObject({ root: note, suffix: z.string().max(40), bass: note.optional() }),
   z.strictObject({ text: z.string().min(1).max(40) }),
 ]);
@@ -62,6 +62,14 @@ const pianoBlockSchema = z.strictObject({
   ),
 });
 
+const chartBlockSchema = z.strictObject({
+  type: z.literal('chart'),
+  id,
+  timeSignature: timeSignatureSchema,
+  /** A chord has no length: see "Chord charts" in PLAN.md. */
+  measures: z.array(z.strictObject({ id, chords: z.array(z.strictObject({ id, tick: wholeNumber.min(0), chord: chordSchema })) })),
+});
+
 export const songSchema = z
   .strictObject({
     schemaVersion: z.literal(SCHEMA_VERSION),
@@ -81,7 +89,7 @@ export const songSchema = z
       z.strictObject({
         id,
         label: z.string(),
-        blocks: z.array(z.discriminatedUnion('type', [lyricLineSchema, tabBlockSchema, pianoBlockSchema])),
+        blocks: z.array(z.discriminatedUnion('type', [lyricLineSchema, tabBlockSchema, pianoBlockSchema, chartBlockSchema])),
       }),
     ),
   })
@@ -105,6 +113,17 @@ export const songSchema = z
           continue;
         }
         const measureLength = ticksPerMeasure(block.timeSignature);
+        if (block.type === 'chart') {
+          for (const { id: measureId, chords } of block.measures) {
+            claim(measureId);
+            for (const mark of chords) {
+              claim(mark.id);
+              if (mark.tick >= measureLength) context.addIssue({ code: 'custom', message: 'A chord is outside its measure.' });
+            }
+            if (new Set(chords.map(({ tick }) => tick)).size < chords.length) context.addIssue({ code: 'custom', message: 'Two chords start at the same time.' });
+          }
+          continue;
+        }
         for (const measure of block.measures) {
           claim(measure.id);
           for (const n of measure.notes) {
@@ -125,6 +144,7 @@ export type Block = Section['blocks'][number];
 export type LyricLine = Extract<Block, { type: 'lyric' }>;
 export type TabBlock = Extract<Block, { type: 'tab' }>;
 export type PianoBlock = Extract<Block, { type: 'piano' }>;
+export type ChartBlock = Extract<Block, { type: 'chart' }>;
 export type Chord = z.infer<typeof chordSchema>;
 export type TimeSignature = z.infer<typeof timeSignatureSchema>;
 

@@ -4,7 +4,7 @@ import { Text, TextInput, View } from 'react-native';
 import { themed } from '@/theme';
 
 /** What is being typed in, and where the cursor starts, counted in UTF-16 units as the phone does. */
-export type TypingTarget = { id: string; cursor: number };
+type TypingTarget = { id: string; cursor: number };
 
 type Props = {
   target: TypingTarget;

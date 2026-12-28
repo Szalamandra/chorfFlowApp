@@ -1,8 +1,11 @@
+import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { countLetters } from '@/music/graphemes';
 import { CHORD_SCALE, estimateWidth, layoutLine, type PlacedChord, type Segment } from '@/music/layout';
 import { themed } from '@/theme';
+
+import { ChordLight, type Lights } from './practice/light';
 
 /** A place in a line: a letter, and the chord on it, by its number in `chords`. */
 export type Place = { at: number; chord: number | null };
@@ -10,6 +13,7 @@ export type Place = { at: number; chord: number | null };
 type Props = {
   text: string;
   chords: readonly PlacedChord[];
+  /** With the phone's text scale in it. */
   fontSize: number;
   /** Called with the name of a chord when it, or the words under it, are tapped. */
   onChord?: (name: string) => void;
@@ -19,6 +23,8 @@ type Props = {
   onPlace?: (place: Place) => void;
   /** Keeps the row for chords even where there are none, so every word is easy to tap. */
   roomForChords?: boolean;
+  /** The chord that lights up in practice mode, and the IDs of the chords in the order of `chords`. */
+  light?: { ids: readonly string[]; chord: Lights['chord'] } | undefined;
 };
 
 // A normal space at the end of a text element would lose its width.
@@ -26,7 +32,7 @@ type Props = {
 const keepSpaces = (text: string) => text.replace(/ /g, '\u00A0') || '\u200B';
 
 /** One lyric line with its chords above it. Long lines wrap, and each chord stays on its letter. */
-export function SongLine({ text, chords, fontSize, onChord, tappable, onPlace, roomForChords = false }: Props) {
+export function SongLine({ text, chords, fontSize, onChord, tappable, onPlace, roomForChords = false, light }: Props) {
   const styles = useStyles();
   const hasChords = chords.length > 0;
   // A line with only chords, such as an intro, needs no empty row for the words.
@@ -51,7 +57,9 @@ export function SongLine({ text, chords, fontSize, onChord, tappable, onPlace, r
           {word.map((segment, s) => {
             const name = sounding[index];
             const place = places[index++];
-            const content = <SongSegment key={s} segment={segment} fontSize={fontSize} showWords={hasWords} roomForChord={roomForChords} />;
+            const id = place?.chord == null ? undefined : light?.ids[place.chord];
+            const lit = light && id !== undefined && <ChordLight id={id} chord={light.chord} style={styles.light} />;
+            const content = <SongSegment key={s} segment={segment} fontSize={fontSize} showWords={hasWords} roomForChord={roomForChords} light={lit} />;
             if (onPlace && place)
               return (
                 <Pressable
@@ -83,9 +91,9 @@ export function SongLine({ text, chords, fontSize, onChord, tappable, onPlace, r
   );
 }
 
-type SegmentProps = { segment: Segment; fontSize: number; showWords: boolean; roomForChord: boolean };
+type SegmentProps = { segment: Segment; fontSize: number; showWords: boolean; roomForChord: boolean; light: ReactNode };
 
-function SongSegment({ segment, fontSize, showWords, roomForChord }: SegmentProps) {
+function SongSegment({ segment, fontSize, showWords, roomForChord, light }: SegmentProps) {
   const styles = useStyles();
   const chordSize = fontSize * CHORD_SCALE;
   const chordStyle = [styles.chord, { fontSize: chordSize, lineHeight: chordSize * 1.35 }];
@@ -97,14 +105,18 @@ function SongSegment({ segment, fontSize, showWords, roomForChord }: SegmentProp
           {/* An overhanging chord is taken out of the layout, so it doesn't push the next letters away. */}
           <View
             style={segment.overhang && { position: 'absolute', width: estimateWidth(segment.chord) * chordSize * 1.5 + chordSize }}>
-            <Text numberOfLines={1} style={chordStyle}>{`${segment.chord}\u00A0`}</Text>
+            {/* As wide as the name, so that the light fits it. */}
+            <View style={styles.name}>
+              {light}
+              <Text allowFontScaling={false} numberOfLines={1} style={chordStyle}>{`${segment.chord}\u00A0`}</Text>
+            </View>
           </View>
         </View>
       )}
       {segment.chord === null && roomForChord && <View style={{ height: chordSize * 1.35 }} />}
       {showWords && (
         <View style={styles.lyricRow}>
-          <Text style={[styles.lyric, { fontSize, lineHeight: fontSize * 1.35 }]}>{keepSpaces(segment.text)}</Text>
+          <Text allowFontScaling={false} style={[styles.lyric, { fontSize, lineHeight: fontSize * 1.35 }]}>{keepSpaces(segment.text)}</Text>
           {segment.joins && (
             // Fills whatever space the chord above needs, and disappears when there is none.
             <View style={styles.gap}>
@@ -127,6 +139,8 @@ const useStyles = themed((c) => ({
   gap: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', overflow: 'hidden' },
   // Positioned on its own, so the line never takes up space itself.
   hyphen: { position: 'absolute', left: 1, right: 1, backgroundColor: c.textSecondary },
+  name: { alignSelf: 'flex-start' },
+  light: { top: 0, bottom: 0, left: -4, right: 0 },
   chord: { color: c.accentText, fontWeight: '600' },
   lyric: { color: c.text, flexShrink: 1, minWidth: 0 },
 }));

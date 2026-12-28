@@ -5,10 +5,12 @@ import { Button } from '@/components/button';
 import { Note } from '@/components/note';
 import { Sheet } from '@/components/sheet';
 import * as edit from '@/song/edit';
-import { findTab } from '@/song/edit-tab';
+import { findBars } from '@/song/edit-bars';
 import type { SongDoc } from '@/song/schema';
 import { describeSection } from '@/song/section-names';
 import { themed } from '@/theme';
+
+const KINDS = { tab: 'Guitar tab', piano: 'Piano notes', chart: 'Chord chart' };
 
 type Props = {
   song: SongDoc;
@@ -29,8 +31,9 @@ export function ArrangeBar({ song, id, onMove, onCopy, onDelete, onSplit, onJoin
   const section = song.sections.find((s) => s.id === id);
   const home = edit.findSection(song, id);
   const line = edit.findLine(song, id);
-  const tab = findTab(song, id);
-  const name = section ? describeSection(section) : tab ? 'Guitar tab' : line?.text.trim() || 'Line without words';
+  const bars = findBars(song, id);
+  const kind = bars ? KINDS[bars.type] : '';
+  const name = section ? describeSection(section) : bars ? kind : line?.text.trim() || 'Line without words';
   const withChords = song.sections.filter(
     (s) => s.id !== id && s.blocks.some((block) => block.type === 'lyric' && block.text.trim() !== '' && block.chords.length > 0),
   );
@@ -41,7 +44,7 @@ export function ArrangeBar({ song, id, onMove, onCopy, onDelete, onSplit, onJoin
 
   return (
     <View style={styles.bar}>
-      <Text numberOfLines={1} style={styles.name}>{tab ? `Guitar tab: ${tab.measures.length} bars` : `${section ? 'Section' : 'Line'}: ${name}`}</Text>
+      <Text numberOfLines={1} style={styles.name}>{bars ? `${kind}: ${bars.measures.length} ${bars.measures.length === 1 ? 'bar' : 'bars'}` : `${section ? 'Section' : 'Line'}: ${name}`}</Text>
       <View style={styles.row}>
         <Button small label="Up" disabled={edit.move(song, id, -1) === song} onPress={() => onMove(-1)} />
         <Button small label="Down" disabled={edit.move(song, id, 1) === song} onPress={() => onMove(1)} />

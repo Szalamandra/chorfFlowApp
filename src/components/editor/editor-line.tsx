@@ -6,10 +6,12 @@ import { countLetters } from '@/music/graphemes';
 import { transposeChord, type Accidentals } from '@/music/transpose';
 import type { LyricLine } from '@/song/schema';
 import { themed } from '@/theme';
+import { useTextScale } from '@/theme/text-scale';
 
 import { SongLine, type Place } from '../song-line';
 
-const FONT_SIZE = 20;
+/** For everything of the song on the edit page. */
+export const FONT_SIZE = 20;
 
 /** How chords are written on the screen. */
 export type ChordStyle = { shift: number; accidentals: Accidentals; naming: ChordNaming };
@@ -29,6 +31,7 @@ type Props = ChordStyle & {
 /** One line in the editor. Remembered, so that typing in a long song only draws the changed line. */
 export const EditorLine = memo(function EditorLine({ line, shift, accidentals, naming, placing, chosen, check, onChecked, onPlace, ref }: Props) {
   const styles = useStyles();
+  const fontSize = FONT_SIZE * useTextScale();
   const chords = line.chords.map(({ at, chord }) => ({ at, name: formatChord(transposeChord(chord, shift, accidentals), naming) }));
   const end = () => onPlace(line, { at: countLetters(line.text), chord: null });
   return (
@@ -43,7 +46,7 @@ export const EditorLine = memo(function EditorLine({ line, shift, accidentals, n
             </Pressable>
           </View>
         )}
-        <SongLine text={line.text} chords={chords} fontSize={FONT_SIZE} roomForChords={placing} onPlace={(place) => onPlace(line, place)} />
+        <SongLine text={line.text} chords={chords} fontSize={fontSize} roomForChords={placing} onPlace={(place) => onPlace(line, place)} />
       </Pressable>
       {placing && (
         <Pressable accessibilityRole="button" accessibilityLabel="Add a chord at the end of the line" style={styles.plus} onPress={end}>

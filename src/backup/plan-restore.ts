@@ -13,7 +13,7 @@ export type LibrarySong = {
   /** Null when the app can't read the stored song. */
   song: SongDoc | null;
 };
-export type RestoreWrite = BackupSong & { reason: 'added' | 'copy' | 'replaced' | 'kept' };
+type RestoreWrite = BackupSong & { reason: 'added' | 'copy' | 'replaced' | 'kept' };
 export type RestorePlan = {
   write: RestoreWrite[];
   /** Merge only: songs that are already in the library. */

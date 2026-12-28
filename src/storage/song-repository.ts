@@ -83,5 +83,3 @@ export function createSongRepository(database: Database, now: () => Date = () =>
     remove: (id: string): Promise<void> => database.transaction((sql) => markDeleted(sql, id, now().toISOString())),
   };
 }
-
-export type SongRepository = ReturnType<typeof createSongRepository>;

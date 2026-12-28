@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
+import { FixedText } from '@/components/fixed-text';
 import { themed } from '@/theme';
 
 const LOW = Array.from({ length: 13 }, (_, fret) => fret);
@@ -24,7 +25,7 @@ export function FretPad({ fret, disabled, onFret }: Props) {
           disabled={disabled}
           onPress={() => onFret(number)}
           style={({ pressed }) => [styles.key, number === fret && styles.chosen, pressed && styles.pressed, disabled && styles.disabled]}>
-          <Text style={[styles.number, number === fret && styles.gold]}>{number}</Text>
+          <FixedText style={[styles.number, number === fret && styles.gold]}>{number}</FixedText>
         </Pressable>
       ))}
       {/* Keeps the last key in its place. */}
@@ -34,7 +35,7 @@ export function FretPad({ fret, disabled, onFret }: Props) {
         accessibilityLabel={high ? 'Frets 0 to 12' : 'Frets 13 to 24'}
         onPress={() => setHigh(!high)}
         style={({ pressed }) => [styles.key, styles.more, elsewhere && styles.chosen, pressed && styles.pressed]}>
-        <Text style={[styles.moreLabel, elsewhere && styles.gold]}>{high ? '0–12' : '13–24'}</Text>
+        <FixedText maxFontSizeMultiplier={1} numberOfLines={1} style={[styles.moreLabel, elsewhere && styles.gold]}>{high ? '0–12' : '13–24'}</FixedText>
       </Pressable>
     </View>
   );

@@ -1,46 +1,44 @@
 import { useKeepAwake } from 'expo-keep-awake';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DisplaySheet } from '@/components/display-sheet';
+import { HeaderButton, HeaderSwitch } from '@/components/header-button';
 import { Note } from '@/components/note';
 import { Controls } from '@/components/practice/controls';
 import { LengthSheet } from '@/components/practice/length-sheet';
 import { PracticeSong, type PracticeHandle } from '@/components/practice/practice-song';
+import { SongWaiting } from '@/components/problem';
 import { SongHead } from '@/components/song-head';
-import { barSeconds, estimateLength, stepLength } from '@/practice/length';
+import { stepLength } from '@/practice/length';
+import { songClock } from '@/practice/song-clock';
+import { notSaved } from '@/problem';
 import type { SongViewPrefs } from '@/settings/prefs';
 import { useSettings } from '@/settings/settings-context';
+import { chordIdsOf } from '@/song/chords-of';
 import type { SongDoc } from '@/song/schema';
-import { shownItems, showSong, TABS_IN_OWN_KEY, whyEmpty } from '@/song/shown';
-import { hasTab } from '@/song/view';
+import { showSong, TABS_IN_OWN_KEY, whyEmpty } from '@/song/shown';
+import { partsOf } from '@/song/view';
 import { getStorage } from '@/storage/expo-database';
 import { useSong } from '@/storage/use-song';
 import { themed } from '@/theme';
+import { useTextScale } from '@/theme/text-scale';
 
 export default function PracticeScreen() {
-  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [state, setState] = useSong(id);
   const [problem, setProblem] = useState<string | null>(null);
   // The browser can refuse, and then warns when it is switched off again.
   useKeepAwake(undefined, { suppressDeactivateWarnings: true });
 
-  if (state.status !== 'ok') {
-    return (
-      <View style={styles.message}>
-        <Stack.Screen options={{ title: '' }} />
-        {state.status === 'problem' && <Note kind="danger">{state.problem}</Note>}
-      </View>
-    );
-  }
+  if (state.status !== 'ok') return <SongWaiting title="" state={state} />;
   const changeView = (view: SongViewPrefs) => {
     setState({ ...state, view });
     getStorage()
       .then(({ prefs }) => prefs.saveSongView(id, view))
-      .then(() => setProblem(null), (error: unknown) => setProblem(`Not saved: ${error instanceof Error ? error.message : String(error)}`));
+      .then(() => setProblem(null), (error: unknown) => setProblem(notSaved(error)));
   };
   return <Practice key={id} song={state.song} view={state.view} problem={problem} onView={changeView} />;
 }
@@ -52,8 +50,9 @@ function Practice({ song, view, problem, onView }: Props) {
   const { bottom, left, right } = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const aside = width > height;
+  const textScale = useTextScale();
   const { settings, update } = useSettings();
-  const { chordNaming: naming, countdown } = settings;
+  const { chordNaming: naming, countdown, lights, repeats } = settings;
 
   const text = useRef<PracticeHandle>(null);
   const [playing, setPlaying] = useState(false);
@@ -63,11 +62,13 @@ function Practice({ song, view, problem, onView }: Props) {
 
   const { layers, transpose, instrument, practice } = view;
   const shown = useMemo(() => showSong(song, { layers, transpose, instrument }, naming), [song, layers, transpose, instrument, naming]);
-  const items = shown.sections.flatMap(({ lines }) => shownItems(lines));
-  const tabSeconds = items.reduce((sum, item) => sum + (item.kind === 'tab' ? barSeconds(item.tab, song.meta.bpm) : 0), 0);
-  const length = practice.seconds ?? estimateLength(items.filter(({ kind }) => kind !== 'tab').length, tabSeconds);
+  const clock = useMemo(() => songClock(song, shown.sections, practice, repeats), [song, shown, practice, repeats]);
+  const { length, estimated } = clock;
+  const chordIds = useMemo(() => chordIdsOf(song), [song]);
+  const show = useMemo(() => ({ bars: lights !== 'lines', chords: lights === 'chords' }), [lights]);
   const empty = whyEmpty(song, shown, view);
-  const setLength = (seconds: number | null) => onView({ ...view, practice: { ...practice, seconds } });
+  const change = (changes: Partial<SongViewPrefs['practice']>) => onView({ ...view, practice: { ...practice, ...changes } });
+  const setLength = (seconds: number | null) => change(clock.tapped === null ? { seconds } : { pace: seconds === null ? 1 : seconds / clock.tapped });
 
   const stop = () => {
     setPlaying(false);
@@ -87,6 +88,11 @@ function Practice({ song, view, problem, onView }: Props) {
     return () => clearTimeout(timer);
   }, [counting, panel]);
 
+  const tapAlong = () => {
+    stop();
+    setPanel(null);
+    router.push({ pathname: '/tapping/[id]', params: { id: song.id } });
+  };
   const play = () => {
     if (playing) return stop();
     const from = text.current?.prepare();
@@ -104,9 +110,13 @@ function Practice({ song, view, problem, onView }: Props) {
         options={{
           title: song.meta.title,
           headerRight: () => (
-            <Pressable accessibilityRole="button" style={styles.headerButton} onPress={() => setPanel('display')}>
-              <Text style={styles.headerLabel}>Display</Text>
-            </Pressable>
+            <View style={styles.header}>
+              {practice.timing === null && !empty && <HeaderButton label="Tap along" onPress={tapAlong} />}
+              {clock.hasRepeats && (
+                <HeaderSwitch icon={clock.repeats ? 'repeat' : 'noRepeat'} label="Go back for repeats" on={clock.repeats} onPress={() => change({ repeats: !clock.repeats })} />
+              )}
+              <HeaderButton label="Display" onPress={() => setPanel('display')} />
+            </View>
           ),
         }}
       />
@@ -120,6 +130,7 @@ function Practice({ song, view, problem, onView }: Props) {
           <PracticeSong
             ref={text}
             sections={shown.sections}
+            bpm={song.meta.bpm}
             head={
               <>
                 <SongHead song={song} view={view} chords={shown.chords} naming={naming} hideTitle />
@@ -127,16 +138,18 @@ function Practice({ song, view, problem, onView }: Props) {
               </>
             }
             naming={naming}
-            fontSize={practice.fontSize}
+            fontSize={practice.fontSize * textScale}
             running={playing && counting === 0 && panel === null}
-            length={length}
+            clock={clock}
+            show={show}
+            chordIds={chordIds}
             onPassed={setPassed}
             onEnd={stop}
           />
         )}
         {counting > 0 && (
           <View pointerEvents="none" style={styles.count}>
-            <Text accessibilityLiveRegion="assertive" style={styles.countLabel}>{counting}</Text>
+            <Text allowFontScaling={false} accessibilityLiveRegion="assertive" style={styles.countLabel}>{counting}</Text>
           </View>
         )}
       </View>
@@ -145,7 +158,7 @@ function Practice({ song, view, problem, onView }: Props) {
           playing={playing}
           passed={passed}
           length={length}
-          estimated={practice.seconds === null}
+          estimated={estimated}
           aside={aside}
           onPlay={play}
           onToStart={toStart}
@@ -160,18 +173,23 @@ function Practice({ song, view, problem, onView }: Props) {
           view={{ ...view, fontSize: practice.fontSize }}
           onChange={(next) => onView({ ...next, fontSize: view.fontSize, practice: { ...practice, fontSize: next.fontSize } })}
           countdown={{ value: countdown, onChange: (next) => void update({ countdown: next }) }}
-          tabs={hasTab(song)}
+          parts={partsOf(song)}
           onClose={() => setPanel(null)}
         />
       )}
       {panel === 'length' && (
         <LengthSheet
-          length={length}
-          estimated={practice.seconds === null}
+          clock={clock}
+          hasTaps={practice.timing !== null}
           onSave={(seconds) => {
             setLength(seconds);
             setPanel(null);
           }}
+          onFollow={(follow) => {
+            change({ follow });
+            setPanel(null);
+          }}
+          onTapAlong={tapAlong}
           onClose={() => setPanel(null)}
         />
       )}
@@ -180,14 +198,12 @@ function Practice({ song, view, problem, onView }: Props) {
 }
 
 const useStyles = themed((c) => ({
-  message: { flex: 1, padding: 16 },
   page: { flex: 1, width: '100%', maxWidth: 1200, alignSelf: 'center' },
   pageAside: { flexDirection: 'row', gap: 16 },
+  header: { flexDirection: 'row', alignItems: 'center' },
   text: { flex: 1 },
   empty: { padding: 8 },
   // Low on the page, so that the first line can be read while it counts.
   count: { position: 'absolute', bottom: 12, right: 20 },
   countLabel: { color: c.accentText, backgroundColor: c.surface, borderColor: c.border, borderWidth: 1, borderRadius: 44, width: 88, height: 88, lineHeight: 86, textAlign: 'center', fontSize: 46, fontWeight: '700' },
-  headerButton: { minHeight: 48, paddingHorizontal: 16, justifyContent: 'center' },
-  headerLabel: { color: c.accentText, fontSize: 16, fontWeight: '600' },
 }));

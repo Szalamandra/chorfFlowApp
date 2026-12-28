@@ -2,7 +2,7 @@
 import { DEFAULT_VIEW, type Instrument, type Layers } from '@/settings/prefs';
 import { instrumentalSample, lineFromMarkup, lyricsSample } from '@/song/samples';
 import type { Chord, LyricLine, SongDoc } from '@/song/schema';
-import { shownItems, showSong, whyEmpty } from '@/song/shown';
+import { shownItems, showSong, typedTabSize, whyEmpty } from '@/song/shown';
 
 const mark: LyricLine = {
   type: 'lyric',
@@ -89,17 +89,34 @@ describe('showSong: layers', () => {
     const sections = [{ ...song.sections[0]!, blocks: [mark] }, song.sections[2]!];
     expect(showSong({ ...song, sections }, view({ lyrics: false, chords: false }), 'english').sections).toEqual([]);  });
 
-  test('a tab is shown on the Guitar side, and piano notes are not shown yet', () => {
-    const tab = instrumentalSample.sections[0]?.blocks[0];
+  test('a tab is shown on the Guitar side, and piano notes on the Piano side', () => {
+    const [tab, piano] = instrumentalSample.sections[0]!.blocks;
     const shown = (layers: Partial<Layers> = {}, instrument: Instrument = 'guitar') => showSong(instrumentalSample, view(layers, 0, instrument), 'english');
     const theme = { id: 's1', label: 'Theme', lines: [{ id: 's1-t', tab }] };
+    const notes = { ...theme, lines: [{ id: 's1-p', piano, accidentals: 'sharp' }] };
     expect(shown().sections).toEqual([theme]);
     expect(shown().chords.size).toBe(0);
     // "A section name is shown when lyrics or chords are shown, or when its section has a tab that is shown."
     expect(shown({ lyrics: false, chords: false }).sections).toEqual([theme]);
     expect(shown({ lyrics: false, chords: false, tabs: false }).sections).toEqual([]);
     expect(shown({ tabs: false }).sections).toEqual([{ ...theme, lines: [] }]);
-    expect(shown({}, 'piano').sections).toEqual([{ ...theme, lines: [] }]);
+    expect(shown({}, 'piano').sections).toEqual([notes]);
+    expect(shown({ lyrics: false, chords: false }, 'piano').sections).toEqual([notes]);
+    expect(shown({ piano: false }, 'piano').sections).toEqual([{ ...theme, lines: [] }]);
+    const every = showSong(instrumentalSample, { ...view({}), everyPart: true }, 'english');
+    expect(every.sections).toEqual([{ ...theme, lines: [...theme.lines, ...notes.lines] }]);
+  });
+
+  test('the transpose moves piano notes, and the capo only changes their names', () => {
+    const notes = (transpose: number, capo: number, key = 'Em') => {
+      const { sections } = showSong({ ...instrumentalSample, meta: { ...instrumentalSample.meta, capo, key } }, view({}, transpose, 'piano'), 'english');
+      return sections.flatMap(({ lines }) => lines).flatMap((l) => ('piano' in l ? [[l.accidentals, ...l.piano.measures.flatMap((bar) => bar.notes.map(({ midi }) => midi))]] : []));
+    };
+    expect(notes(0, 0)).toEqual([['sharp', 40, 67, 71]]);
+    expect(notes(3, 0)).toEqual([['flat', 43, 70, 74]]);
+    expect(notes(-1, 0)).toEqual([['flat', 39, 66, 70]]);
+    expect(notes(0, 3)).toEqual([['flat', 40, 67, 71]]);
+    expect(notes(-3, 3)).toEqual([['sharp', 37, 64, 68]]);
   });
 
   test('the page says that tabs stay in their own key only when the chords have moved', () => {
@@ -114,8 +131,12 @@ describe('showSong: layers', () => {
       whyEmpty(song, showSong(song, view(layers, 0, instrument), 'english'), view(layers, 0, instrument));
     expect(why(lyricsSample)).toBeNull();
     expect(why(instrumentalSample)).toBeNull();
-    expect(why(instrumentalSample, {}, 'piano')).toMatch(/choose Guitar/);
-    expect(why(instrumentalSample, { tabs: false })).toMatch(/hidden/);
+    expect(why(instrumentalSample, {}, 'piano')).toBeNull();
+    const only = (type: string) => ({ ...instrumentalSample, sections: instrumentalSample.sections.map((s) => ({ ...s, blocks: s.blocks.filter((b) => b.type === type) })) });
+    expect(why(only('tab'), {}, 'piano')).toMatch(/choose Guitar/);
+    expect(why(only('piano'), {}, 'guitar')).toMatch(/choose Piano/);
+    expect(why(only('piano'), { piano: false }, 'guitar')).toMatch(/hidden/);
+    expect(why(only('tab'), { tabs: false })).toMatch(/hidden/);
     expect(why(lyricsSample, { lyrics: false, chords: false }, 'piano')).toMatch(/hidden/);
     expect(why({ ...lyricsSample, sections: [] })).toMatch(/no words/);
     expect(why({ ...instrumentalSample, sections: [] })).toMatch(/no notes/);
@@ -134,10 +155,30 @@ describe('showSong: layers', () => {
   });
 });
 
+describe('Large fonts: tabs typed as text', () => {
+  const sections = (length: number) => [{ id: 's', label: '', lines: [{ id: '1', text: 'e|'.padEnd(length - 1, '-') + '|', chords: [] }] }];
+
+  test.each([18, 23.4, 36, 60, 112])('the longest line fits the width at text size %p', (fontSize) => {
+    for (const width of [300, 380, 860]) {
+      for (const length of [8, 32, 64, 100]) {
+        const size = typedTabSize(sections(length), fontSize, width);
+        // A letter of a fixed-width font is 0.6 times as wide as its size.
+        expect(size * 0.6 * length).toBeLessThanOrEqual(width);
+        expect(size).toBeLessThan(fontSize);
+        expect(size).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  test('a short one grows with the words', () => {
+    expect(typedTabSize(sections(8), 36, 380)).toBeCloseTo(2 * typedTabSize(sections(8), 18, 380), 1);
+  });
+});
+
 describe('showSong: transpose, capo and naming', () => {
   const names = (transpose: number, instrument: Instrument, naming: 'english' | 'hungarian' = 'english') =>
     showSong(song, view({}, transpose, instrument), naming).sections.flatMap((s) =>
-      s.lines.flatMap((l) => ('tab' in l ? [] : l.chords).map((c) => c.name)),
+      s.lines.flatMap((l) => ('chords' in l ? l.chords : []).map((c) => c.name)),
     );
 
   // In order: G, D/F#, N.C., G, Em, D.

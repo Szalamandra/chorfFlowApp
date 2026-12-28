@@ -2,7 +2,7 @@
   "expo": {
     "name": "ChordFlow",
     "slug": "chordflow",
-    "version": "0.1.0",
+    "version": "1.2.0",
     "scheme": "chordflow",
     "platforms": [
       "android",
@@ -12,7 +12,14 @@
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.szalamandra.chordflow",
-      "versionCode": 7,
+      "versionCode": 11,
+      "blockedPermissions": [
+        "android.permission.INTERNET",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE"
+      ],
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-foreground.png",
@@ -21,7 +28,7 @@
       }
     },
     "plugins": [
-      "expo-router",
+      ["expo-router", { "sitemap": false }],
       "expo-sqlite",
       [
         "expo-splash-screen",

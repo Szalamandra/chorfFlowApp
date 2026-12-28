@@ -17,7 +17,7 @@ export type Segment = {
 };
 
 /** Segments that stay together on one row. */
-export type Word = Segment[];
+type Word = Segment[];
 
 const isSpace = (letter: string) => /^\s+$/u.test(letter);
 

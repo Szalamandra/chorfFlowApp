@@ -1,5 +1,5 @@
 import { isHungarian } from './copy-chords';
-import type { Section, SongDoc } from './schema';
+import type { Block, Section, SongDoc } from './schema';
 
 const NAMES = {
   english: { verse: (n: number) => `Verse ${n}`, others: ['Chorus', 'Intro', 'Bridge', 'Solo', 'Outro'] },
@@ -20,5 +20,6 @@ export function describeSection({ label, blocks }: Section): string {
   if (label.trim()) return label.trim();
   const words = blocks.flatMap((block) => (block.type === 'lyric' && block.text.trim() ? [block.text.trim()] : []))[0];
   if (words) return `“${words}”`;
-  return blocks.some((block) => block.type === 'tab') ? 'Section with a guitar tab' : 'Section without words';
+  const has = (type: Block['type']) => blocks.some((block) => block.type === type);
+  return has('tab') ? 'Section with a guitar tab' : has('piano') ? 'Section with piano notes' : has('chart') ? 'Section with a chord chart' : 'Section without words';
 }

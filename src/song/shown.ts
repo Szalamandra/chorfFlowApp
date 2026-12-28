@@ -2,19 +2,24 @@
 import { formatChord, type ChordNaming } from '@/music/chord';
 import { countLetters } from '@/music/graphemes';
 import type { PlacedChord } from '@/music/layout';
-import { createTransposer } from '@/music/transpose';
+import type { NamedChart } from '@/music/chart-layout';
+import { createTransposer, movePiano, pianoAccidentals, type Accidentals } from '@/music/transpose';
 import type { SongViewPrefs } from '@/settings/prefs';
 
+import { chordsOf } from './chords-of';
 import { isTabLine } from './import-text';
-import type { Chord, LyricLine, SongDoc, TabBlock } from './schema';
-import { hasTab, shownShift } from './view';
+import type { ChartBlock, Chord, LyricLine, PianoBlock, SongDoc, TabBlock } from './schema';
+import { partsOf, shownShift } from './view';
 
 export type ShownLine = { id: string; text: string; chords: PlacedChord[] };
-export type ShownTab = { id: string; tab: TabBlock };
+type ShownTab = { id: string; tab: TabBlock };
+/** Piano notes in the key on the screen. */
+export type ShownPiano = { id: string; piano: PianoBlock; accidentals: Accidentals };
+type ShownChart = { id: string; chart: NamedChart };
 /** `label` is null when it is hidden or empty. */
-export type ShownSection = { id: string; label: string | null; lines: (ShownLine | ShownTab)[] };
+export type ShownSection = { id: string; label: string | null; lines: (ShownLine | ShownTab | ShownPiano | ShownChart)[] };
 /** `stored` is the chord in the song, and `shown` is the one on the screen. */
-export type ShownChord = { stored: Chord; shown: Chord };
+type ShownChord = { stored: Chord; shown: Chord };
 
 export type ShownSong = {
   /** The key on the screen, if the song has one. */
@@ -37,17 +42,26 @@ export function songFacts({ bpm, timeSignature, capo }: SongDoc['meta'], instrum
   ];
 }
 
-export function showSong(song: SongDoc, view: Pick<SongViewPrefs, 'layers' | 'transpose' | 'instrument'>, naming: ChordNaming): ShownSong {
+/** A chart with the names of its chords on the screen. */
+export const nameChart = ({ id, timeSignature, measures }: ChartBlock, nameOf: (chord: Chord) => string): NamedChart => ({
+  id,
+  timeSignature,
+  measures: measures.map((bar) => ({ id: bar.id, chords: bar.chords.map(({ id: chordId, tick, chord }) => ({ id: chordId, tick, name: nameOf(chord) })) })),
+});
+
+export type SongParts = Pick<SongViewPrefs, 'layers' | 'transpose' | 'instrument'> & {
+  /** Shows tabs and piano notes together, as in a full arrangement. */
+  everyPart?: boolean;
+};
+
+export function showSong(song: SongDoc, view: SongParts, naming: ChordNaming): ShownSong {
   const { layers } = view;
   const transposer = createTransposer(song, shownShift(song.meta.capo, view));
   const nameOf = (chord: Chord) => formatChord(transposer.chord(chord), naming);
 
   const chords = new Map<string, ShownChord>();
-  for (const { blocks } of song.sections)
-    for (const block of blocks)
-      if (block.type === 'lyric')
-        for (const { chord } of block.chords)
-          if ('root' in chord && !chords.has(nameOf(chord))) chords.set(nameOf(chord), { stored: chord, shown: transposer.chord(chord) });
+  for (const chord of chordsOf(song))
+    if ('root' in chord && !chords.has(nameOf(chord))) chords.set(nameOf(chord), { stored: chord, shown: transposer.chord(chord) });
 
   const showLine = (line: LyricLine): ShownLine | null => {
     const text = layers.lyrics ? line.text : '';
@@ -57,27 +71,38 @@ export function showSong(song: SongDoc, view: Pick<SongViewPrefs, 'layers' | 'tr
     return { id: line.id, text, chords: marks };
   };
 
-  // Tabs are for guitarists.
-  const tabs = layers.tabs && view.instrument === 'guitar';
+  // Tabs are for guitarists, and piano notes for pianists.
+  const tabs = layers.tabs && (view.everyPart || view.instrument === 'guitar');
+  const piano = layers.piano && (view.everyPart || view.instrument === 'piano');
+  const accidentals = pianoAccidentals(song, view.transpose);
   const sections = song.sections.flatMap((section): ShownSection[] => {
-    const lines = section.blocks.flatMap((block): (ShownLine | ShownTab)[] => {
+    const lines = section.blocks.flatMap((block): ShownSection['lines'] => {
       if (block.type === 'lyric') return [showLine(block) ?? []].flat();
-      return block.type === 'tab' && tabs ? [{ id: block.id, tab: block }] : [];
+      if (block.type === 'tab') return tabs ? [{ id: block.id, tab: block }] : [];
+      if (block.type === 'chart') return layers.chords ? [{ id: block.id, chart: nameChart(block, nameOf) }] : [];
+      return piano ? [{ id: block.id, piano: movePiano(block, view.transpose), accidentals }] : [];
     });
     const label = layers.labels && section.label !== '' && (layers.lyrics || layers.chords || lines.length > 0) ? section.label : null;
     return label === null && lines.length === 0 ? [] : [{ id: section.id, label, lines }];
   });
-  return { key: transposer.key, sections, chords, tabsInOwnKey: tabs && view.transpose % 12 !== 0 && hasTab(song) };
+  return { key: transposer.key, sections, chords, tabsInOwnKey: tabs && view.transpose % 12 !== 0 && partsOf(song).tabs };
 }
 
-/** What stands together: a line of words, neighbouring lines of a tab typed as text, or a real tab. */
-export type ShownItem = { id: string; kind: 'words'; line: ShownLine } | { id: string; kind: 'typed'; lines: ShownLine[] } | { id: string; kind: 'tab'; tab: TabBlock };
+/** What stands together: a line of words, neighbouring lines of a tab typed as text, a real tab, piano notes, or a chord chart. */
+export type ShownItem =
+  | { id: string; kind: 'words'; line: ShownLine }
+  | { id: string; kind: 'typed'; lines: ShownLine[] }
+  | (ShownTab & { kind: 'tab' })
+  | (ShownPiano & { kind: 'piano' })
+  | (ShownChart & { kind: 'chart' });
 
 export function shownItems(lines: ShownSection['lines']): ShownItem[] {
   const items: ShownItem[] = [];
   for (const line of lines) {
     const last = items.at(-1);
-    if ('tab' in line) items.push({ id: line.id, kind: 'tab', tab: line.tab });
+    if ('tab' in line) items.push({ kind: 'tab', ...line });
+    else if ('piano' in line) items.push({ kind: 'piano', ...line });
+    else if ('chart' in line) items.push({ kind: 'chart', ...line });
     else if (line.chords.length > 0 || !isTabLine(line.text)) items.push({ id: line.id, kind: 'words', line });
     else if (last?.kind === 'typed') last.lines.push(line);
     else items.push({ id: line.id, kind: 'typed', lines: [line] });
@@ -100,6 +125,8 @@ export function whyEmpty(song: SongDoc, { sections }: ShownSong, { layers, instr
   if (sections.some(({ lines }) => lines.length > 0)) return null;
   const blocks = song.sections.flatMap((section) => section.blocks);
   if (blocks.length === 0) return song.meta.kind === 'lyrics' ? 'This song has no words yet.' : 'This song has no notes yet.';
-  if (instrument === 'piano' && layers.tabs && hasTab(song)) return 'The guitar tabs of this song are shown when you choose Guitar.';
+  const parts = partsOf(song);
+  if (instrument === 'piano' && layers.tabs && parts.tabs) return 'The guitar tabs of this song are shown when you choose Guitar.';
+  if (instrument === 'guitar' && layers.piano && parts.piano) return 'The piano notes of this song are shown when you choose Piano.';
   return 'Everything in this song is hidden. Open Display to show it again.';
 }

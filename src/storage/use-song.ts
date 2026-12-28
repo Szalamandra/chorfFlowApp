@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
+import { messageOf } from '@/problem';
 import type { SongViewPrefs } from '@/settings/prefs';
 import type { SongDoc } from '@/song/schema';
 
@@ -10,7 +11,8 @@ import { getStorage } from './expo-database';
 export type LoadedSong =
   | { status: 'loading' }
   | { status: 'ok'; song: SongDoc; view: SongViewPrefs }
-  | { status: 'problem'; problem: string };
+  /** `retry` is there when trying again can help. */
+  | { status: 'problem'; problem: string; retry?: () => void };
 
 async function load(id: string): Promise<LoadedSong> {
   // The editor may still be saving its last change.
@@ -29,18 +31,26 @@ async function load(id: string): Promise<LoadedSong> {
 /** Loads a song, and loads it again whenever its screen comes back to the front. */
 export function useSong(id: string): [LoadedSong, (next: LoadedSong) => void] {
   const [state, setState] = useState<LoadedSong>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
   useFocusEffect(
     useCallback(() => {
       let current = true;
       load(id)
-        .catch((error: unknown): LoadedSong => ({ status: 'problem', problem: error instanceof Error ? error.message : String(error) }))
+        .catch((error: unknown): LoadedSong => ({
+          status: 'problem',
+          problem: `This song could not be opened. Details: ${messageOf(error)}`,
+          retry: () => {
+            setState({ status: 'loading' });
+            setAttempt(attempt + 1);
+          },
+        }))
         .then((next) => {
           if (current) setState(next);
         });
       return () => {
         current = false;
       };
-    }, [id]),
+    }, [id, attempt]),
   );
   return [state, setState];
 }

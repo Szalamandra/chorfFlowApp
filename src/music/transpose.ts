@@ -1,9 +1,11 @@
-import type { Chord, SongDoc } from '@/song/schema';
+import { chordsOf } from '@/song/chords-of';
+import type { Chord, PianoBlock, SongDoc } from '@/song/schema';
 
 export type Accidentals = 'sharp' | 'flat';
 
 const NATURAL: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-const NOTES = {
+/** The names of the twelve pitches, from C upwards. */
+export const NOTES = {
   sharp: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'],
   flat: ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'],
 } as const;
@@ -52,31 +54,39 @@ export function chooseAccidentals(key: string | undefined, semitones: number, ch
   return flats > sharps ? 'flat' : 'sharp';
 }
 
-export type Transposer = {
+/** Moves a pitch. At the ends of what MIDI has, it is the same note in the nearest octave that exists. */
+function transposeMidi(midi: number, semitones: number): number {
+  const moved = midi + semitones;
+  if (moved < 0) return wrap(moved);
+  return moved > 127 ? moved - 12 * Math.ceil((moved - 127) / 12) : moved;
+}
+
+type Transposer = {
   key: string | undefined;
   chord: (chord: Chord) => Chord;
   midi: (midi: number) => number;
 };
 
-const allChords = (song: SongDoc): Chord[] =>
-  song.sections.flatMap(({ blocks }) => blocks.flatMap((block) => (block.type === 'lyric' ? block.chords.map(({ chord }) => chord) : [])));
-
 /** Shows a song in another key. The song itself never changes. */
 export function createTransposer(song: SongDoc, semitones: number): Transposer {
-  const accidentals = chooseAccidentals(song.meta.key, semitones, allChords(song));
+  const accidentals = chooseAccidentals(song.meta.key, semitones, chordsOf(song));
   return {
     key: song.meta.key && transposeKey(song.meta.key, semitones),
     chord: (chord) => transposeChord(chord, semitones, accidentals),
-    midi: (midi) => {
-      const moved = midi + semitones;
-      // At the ends of the keyboard, use the same note in the nearest octave that exists.
-      if (moved < 0) return wrap(moved);
-      return moved > 127 ? moved - 12 * Math.ceil((moved - 127) / 12) : moved;
-    },
+    midi: (midi) => transposeMidi(midi, semitones),
   };
 }
 
+/** Piano notes as the song page shows them. They are stored as they sound, so the capo doesn't move them. */
+export function movePiano(piano: PianoBlock, transpose: number): PianoBlock {
+  if (transpose === 0) return piano;
+  return { ...piano, measures: piano.measures.map((bar) => ({ ...bar, notes: bar.notes.map((note) => ({ ...note, midi: transposeMidi(note.midi, transpose) })) })) };
+}
+
+/** Decides between sharps and flats for the piano notes of a song. The key of the Piano side has the capo in it. */
+export const pianoAccidentals = (song: SongDoc, transpose: number): Accidentals => chooseAccidentals(song.meta.key, transpose + song.meta.capo, chordsOf(song));
+
 /** Turns a chord entered in the key on the screen back into the song's own key. The opposite of `createTransposer`. */
 export function storeChord(song: SongDoc, chord: Chord, semitones: number): Chord {
-  return transposeChord(chord, -semitones, chooseAccidentals(song.meta.key, 0, allChords(song)));
+  return transposeChord(chord, -semitones, chooseAccidentals(song.meta.key, 0, chordsOf(song)));
 }

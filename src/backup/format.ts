@@ -13,7 +13,7 @@ export type BackupSettings = Omit<AppPrefs, 'lastExportAt'>;
 export type BackupSong = { updatedAt: string; view: SongViewPrefs; song: SongDoc };
 export type Backup = { createdAt: string; settings: BackupSettings; songs: BackupSong[] };
 export type DamagedSong = { title: string; problem: string };
-export type ReadBackupResult =
+type ReadBackupResult =
   | { status: 'ok'; backup: Backup; damaged: DamagedSong[] }
   /** Made by a newer version of the app. */
   | { status: 'newer' }
@@ -35,12 +35,17 @@ export function writeBackup({ createdAt, settings, songs }: Backup): string {
 
 /** Checks the whole file. Nothing is restored from here, so a bad file can't do any harm. */
 export function readBackup(text: string): ReadBackupResult {
-  let data: Record<string, unknown>;
+  let content: unknown;
   try {
-    data = asObject(JSON.parse(text.replace(/^\uFEFF/u, '')));
+    content = JSON.parse(text.replace(/^\uFEFF/u, ''));
   } catch {
     return { status: 'invalid', problem: 'The file is damaged or incomplete, or it is not a backup.' };
   }
+  return checkBackup(content);
+}
+
+export function checkBackup(content: unknown): ReadBackupResult {
+  const data = asObject(content);
   if (data.format !== FORMAT) return { status: 'invalid', problem: 'This is not a ChordFlow backup.' };
   if (typeof data.version === 'number' && data.version > VERSION) return { status: 'newer' };
   const file = fileSchema.safeParse(data);

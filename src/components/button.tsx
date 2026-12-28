@@ -2,6 +2,7 @@ import { Pressable, Text } from 'react-native';
 
 import { themed, useColors } from '@/theme';
 
+import { FixedText } from './fixed-text';
 import { Icon, type IconName } from './icon';
 
 type Props = {
@@ -19,6 +20,8 @@ type Props = {
 export function Button({ label, hint, icon, kind = 'plain', disabled = false, small = false, onPress }: Props) {
   const styles = useStyles();
   const { glow, onAccent, text } = useColors();
+  // A row of short buttons has no room for much larger text.
+  const Label = small ? FixedText : Text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -34,7 +37,7 @@ export function Button({ label, hint, icon, kind = 'plain', disabled = false, sm
         disabled && styles.disabled,
       ]}>
       {icon && <Icon name={icon} size={22} color={kind === 'main' ? onAccent : text} />}
-      <Text style={[styles.label, kind === 'main' && styles.mainLabel, kind === 'danger' && styles.dangerLabel]}>{label}</Text>
+      <Label style={[styles.label, kind === 'main' && styles.mainLabel, kind === 'danger' && styles.dangerLabel]}>{label}</Label>
     </Pressable>
   );
 }

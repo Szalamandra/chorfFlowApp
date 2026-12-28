@@ -1,4 +1,4 @@
-export type SqlValue = string | number | null;
+type SqlValue = string | number | null;
 
 /** What the repositories need from SQLite. The app uses expo-sqlite, and the tests use Node's own. */
 export interface SqlConnection {

@@ -1,5 +1,6 @@
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 
+import { messageOf } from '@/problem';
 import { getStorage } from '@/storage/expo-database';
 
 import type { AppPrefs } from './prefs';
@@ -30,7 +31,7 @@ export function SettingsProvider({ children, waiting }: Props) {
     getStorage()
       .then(({ prefs }) => prefs.loadApp())
       .then(setSettings)
-      .catch((error: unknown) => setProblem(error instanceof Error ? error.message : String(error)));
+      .catch((error: unknown) => setProblem(messageOf(error)));
   };
   useEffect(start, []);
 

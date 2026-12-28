@@ -1,29 +1,44 @@
 import { randomUUID } from 'expo-crypto';
-import { Link, Stack, useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { FlatList, Image, Pressable, Text, TextInput, View } from 'react-native';
+import { Stack, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { FlatList, Image, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { Backup } from '@/backup/format';
+import { loadOwnSongs } from '@/backup/library-songs';
 import { backupReminder } from '@/backup/reminder';
 import { Button } from '@/components/button';
 import { ChoiceRow } from '@/components/choice-row';
+import { FixedText } from '@/components/fixed-text';
+import { HeaderButton } from '@/components/header-button';
+import { Loading } from '@/components/loading';
 import { Note } from '@/components/note';
+import { Problem } from '@/components/problem';
+import { SearchField } from '@/components/search-field';
 import { Sheet } from '@/components/sheet';
 import { formatKey } from '@/music/chord';
+import { messageOf } from '@/problem';
 import { useSettings } from '@/settings/settings-context';
 import { duplicateSong } from '@/song/details';
 import { searchSongs } from '@/song/search';
 import { getStorage } from '@/storage/expo-database';
 import type { SongSummary } from '@/storage/song-repository';
-import { themed, useColors } from '@/theme';
+import { useLoaded } from '@/storage/use-loaded';
+import { themed } from '@/theme';
 
-type Library = { songs: SongSummary[]; reminder: string | null };
+/** `own` holds the songs that come with the app. An empty library offers them. */
+type Library = { songs: SongSummary[]; reminder: string | null; own: Backup | null };
 type Filter = 'all' | SongSummary['kind'];
 type Open = { song: SongSummary; step: 'menu' | 'delete' } | null;
 
 async function loadLibrary(): Promise<Library> {
   const { songs, backups } = await getStorage();
-  return { songs: await songs.list(), reminder: backupReminder(await backups.exportState(), new Date()) };
+  const list = await songs.list();
+  return { songs: list, reminder: backupReminder(await backups.exportState(), new Date()), own: list.length === 0 ? loadOwnSongs() : null };
+}
+
+async function addOwnSongs(own: Backup): Promise<void> {
+  await (await getStorage()).backups.restore(own, 'merge');
 }
 
 async function duplicate(id: string): Promise<void> {
@@ -33,30 +48,23 @@ async function duplicate(id: string): Promise<void> {
   await songs.add(duplicateSong(stored.song, randomUUID()), await prefs.loadSongView(id));
 }
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const day = (date: string) => new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export default function LibraryScreen() {
   const styles = useStyles();
-  const colors = useColors();
   const router = useRouter();
-  const { bottom } = useSafeAreaInsets();
+  const { bottom, left, right } = useSafeAreaInsets();
   const { chordNaming } = useSettings().settings;
-  const [library, setLibrary] = useState<Library | null>(null);
+  const { data: library, problem: unread, reload } = useLoaded(loadLibrary);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<Open>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const refresh = useCallback(() => {
-    loadLibrary().then(setLibrary).catch((error: unknown) => setProblem(message(error)));
-  }, []);
-  useFocusEffect(refresh);
-
   const run = (work: Promise<void>) => {
     setOpen(null);
     setProblem(null);
-    work.catch((error: unknown) => setProblem(message(error))).finally(refresh);
+    work.catch((error: unknown) => setProblem(messageOf(error))).finally(reload);
   };
 
   const songs = library?.songs ?? [];
@@ -66,37 +74,20 @@ export default function LibraryScreen() {
   const empty = library !== null && library.songs.length === 0;
 
   return (
-    <View style={styles.page}>
+    <View style={[styles.page, { paddingLeft: left, paddingRight: right }]}>
       <Stack.Screen
         options={{
           title: 'ChordFlow',
           headerTitle: () => (
             <View style={styles.brand}>
               <Image source={require('@/assets/logo.png')} accessible={false} style={{ width: 32, height: 32 }} />
-              <Text style={styles.brandName}>ChordFlow</Text>
+              <FixedText style={styles.brandName}>ChordFlow</FixedText>
             </View>
           ),
-          headerRight: () => (
-            <Link href="/settings" asChild>
-              <Pressable accessibilityRole="button" style={styles.headerButton}>
-                <Text style={styles.headerLabel}>Settings</Text>
-              </Pressable>
-            </Link>
-          ),
+          headerRight: () => <HeaderButton plain label="Settings" onPress={() => router.push('/settings')} />,
         }}
       />
-      {!empty && (
-        <TextInput
-          accessibilityLabel="Search songs"
-          placeholder="Search title or artist"
-          placeholderTextColor={colors.textSecondary}
-          style={styles.search}
-          value={query}
-          onChangeText={setQuery}
-          autoCorrect={false}
-          returnKeyType="search"
-        />
-      )}
+      {!empty && <SearchField value={query} onChange={setQuery} />}
       {mixed && (
         <View style={styles.filter}>
           <ChoiceRow
@@ -113,6 +104,7 @@ export default function LibraryScreen() {
         </View>
       )}
       {problem && <View style={styles.notice}><Note kind="danger">{problem}</Note></View>}
+      {unread && <View style={styles.notice}><Problem text={`Your songs could not be loaded. Details: ${unread}`} retry={reload} /></View>}
 
       <FlatList
         data={found}
@@ -132,17 +124,20 @@ export default function LibraryScreen() {
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>Your songbook is empty</Text>
               <Note>Add your first song, or bring your songs back from a backup file.</Note>
+              {library.own && <Button label={`Add my ${library.own.songs.length === 1 ? 'song' : `${library.own.songs.length} songs`}`} onPress={() => library.own && run(addOwnSongs(library.own))} />}
               <Button label="Restore a backup" onPress={() => router.push('/backup')} />
             </View>
           ) : library ? (
             <View style={styles.empty}><Note>No song matches “{query.trim()}”.</Note></View>
-          ) : undefined
+          ) : unread ? undefined : (
+            <Loading />
+          )
         }
         renderItem={({ item }) => (
           <View style={styles.row}>
             <Pressable accessibilityRole="button" style={styles.song} onPress={() => router.push({ pathname: '/song/[id]', params: { id: item.id } })}>
               <View style={styles.keyTile}>
-                <Text style={styles.key} numberOfLines={1}>{item.key ? formatKey(item.key, chordNaming) : '–'}</Text>
+                <FixedText style={styles.key} numberOfLines={1}>{item.key ? formatKey(item.key, chordNaming) : '–'}</FixedText>
               </View>
               <View style={styles.words}>
                 <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
@@ -192,11 +187,8 @@ export default function LibraryScreen() {
 
 const useStyles = themed((c) => ({
   page: { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  headerButton: { minHeight: 48, paddingHorizontal: 16, justifyContent: 'center' },
-  headerLabel: { color: c.text, fontSize: 16 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   brandName: { color: c.text, fontSize: 21, fontWeight: '700' },
-  search: { minHeight: 52, marginHorizontal: 16, marginTop: 8, marginBottom: 4, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, color: c.text, fontSize: 17 },
   filter: { paddingHorizontal: 16, paddingVertical: 4 },
   notice: { paddingHorizontal: 20, paddingVertical: 8 },
   list: { padding: 16, paddingTop: 8, gap: 10, flexGrow: 1 },

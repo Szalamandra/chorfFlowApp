@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 
 import type { AppPrefs, Layers, SongViewPrefs } from '@/settings/prefs';
+import type { Parts } from '@/song/view';
 import { themed } from '@/theme';
 
 import { ChoiceRow } from './choice-row';
@@ -14,6 +15,7 @@ const LAYERS: [keyof Layers, string][] = [
   ['lyrics', 'Lyrics'],
   ['chords', 'Chords'],
   ['tabs', 'Guitar tabs'],
+  ['piano', 'Piano notes'],
   ['diagrams', 'Chord diagrams'],
 ];
 
@@ -28,8 +30,8 @@ const COUNTDOWNS: { value: Countdown; label: string }[] = [
 
 type Props = {
   view: SongViewPrefs;
-  /** Whether the song has any guitar tabs. */
-  tabs: boolean;
+  /** What the song has. */
+  parts: Parts;
   onChange: (view: SongViewPrefs) => void;
   /** Only in practice mode. */
   countdown?: { value: Countdown; onChange: (value: Countdown) => void };
@@ -37,9 +39,11 @@ type Props = {
 };
 
 /** Text size, and what a song shows. Hiding something never changes the song. */
-export function DisplaySheet({ view, tabs, onChange, countdown, onClose }: Props) {
+export function DisplaySheet({ view, parts, onChange, countdown, onClose }: Props) {
   const styles = useStyles();
-  const { fontSize, layers } = view;
+  const { fontSize, layers, instrument } = view;
+  const offered = (layer: keyof Layers) =>
+    layer === 'tabs' ? parts.tabs && instrument === 'guitar' : layer === 'piano' ? parts.piano && instrument === 'piano' : true;
   return (
     <Sheet title="Display" onClose={onClose}>
       <TextSizeRow sizes={SIZES} value={fontSize} onChange={(size) => onChange({ ...view, fontSize: size })} />
@@ -48,7 +52,7 @@ export function DisplaySheet({ view, tabs, onChange, countdown, onClose }: Props
           <ChoiceRow label="Countdown before the first line" options={COUNTDOWNS} {...countdown} />
         </View>
       )}
-      {LAYERS.filter(([layer]) => layer !== 'tabs' || tabs).map(([layer, label]) => (
+      {LAYERS.filter(([layer]) => offered(layer)).map(([layer, label]) => (
         <SwitchRow key={layer} label={label} value={layers[layer]} onChange={(on) => onChange({ ...view, layers: { ...layers, [layer]: on } })} />
       ))}
     </Sheet>

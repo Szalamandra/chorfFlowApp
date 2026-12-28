@@ -11,6 +11,7 @@
 // reload               reload the page        shot:<file>          save a phone-sized screenshot
 // text                 print the page's text  expect:<text>        stop with an error if the text is missing
 // eval:<file>          run a script in the page and print what it returns, for measuring
+// before:<file>        run a script in every page before the app starts, such as one that makes something fail
 //
 // pdf:<file>           save the page that the app has just printed as a real PDF. This leaves the app,
 //                      so open a page again afterwards.
@@ -18,6 +19,8 @@
 // download:<folder>    save the page's downloads in this folder
 // empty                forget all browser data first, like a new phone. Only useful as the first step.
 // theme:<dark|light>   pretend that the phone uses this theme
+// font:<scale>         pretend that the phone's font size is set to 1.3, 1.5 or 2; put it before open:
+// slow:<times>         pretend that the computer is this many times slower, such as 4 for a phone
 // size:<w>x<h>         change the window, such as 915x412 for a phone on its side (starts as 412x915)
 //
 // In the text of fill:, \n starts a new line.
@@ -180,6 +183,12 @@ try {
     },
     download: (folder) => send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: resolve(folder) }),
     theme: (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] }),
+    before: (file) => send('Page.addScriptToEvaluateOnNewDocument', { source: readFileSync(file, 'utf8') }),
+    slow: (times) => send('Emulation.setCPUThrottlingRate', { rate: Number(times) }),
+    font: (value) => {
+      const script = readFileSync(new URL('preview-font.js', import.meta.url), 'utf8').replaceAll('SCALE', String(Number(value)));
+      return send('Page.addScriptToEvaluateOnNewDocument', { source: script });
+    },
     size: async (value) => {
       await resize(...value.split('x').map(Number));
       await pause(300);
@@ -217,7 +226,9 @@ try {
   for (const step of process.argv.slice(2)) {
     const [, name, argument] = step.match(/^([a-z]+)(?::([\s\S]*))?$/) ?? [];
     if (!actions[name]) throw new Error(`Unknown step "${step}".`);
-    await actions[name](argument);
+    await actions[name](argument).catch((error) => {
+      throw new Error(`${step}: ${error.message}`);
+    });
   }
   await send('Browser.close').catch(() => {});
 } catch (error) {

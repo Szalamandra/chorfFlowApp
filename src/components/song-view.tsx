@@ -3,12 +3,16 @@ import { Linking, Text, useWindowDimensions, View } from 'react-native';
 
 import type { ChordNaming } from '@/music/chord';
 import type { SongViewPrefs } from '@/settings/prefs';
+import { firstLines } from '@/song/first-lines';
 import type { Chord, SongDoc } from '@/song/schema';
 import { shownItems, showSong, TABS_IN_OWN_KEY, typedTabSize, whyEmpty } from '@/song/shown';
 import { themed } from '@/theme';
+import { useTextScale } from '@/theme/text-scale';
 
 import { Button } from './button';
+import { ChartRows } from './chart-rows';
 import { Note } from './note';
+import { PianoRows } from './piano-rows';
 import { SongHead } from './song-head';
 import { SongLine } from './song-line';
 import { TabRows, TypedTab } from './tab-rows';
@@ -17,6 +21,8 @@ type Props = {
   song: SongDoc;
   view: SongViewPrefs;
   naming: ChordNaming;
+  /** Draws only this many lines, see `useGrowing`. */
+  first: number;
   /** Gets the chord as it is stored. */
   onChord?: (chord: Chord) => void;
   /** Offered for a song without words or notes. */
@@ -26,10 +32,11 @@ type Props = {
 const isWebLink = (link: string) => /^https?:\/\//i.test(link);
 
 /** A song as its view settings ask for it. The song itself never changes here. */
-export function SongView({ song, view, naming, onChord, onStart }: Props) {
+export function SongView({ song, view, naming, first, onChord, onStart }: Props) {
   const styles = useStyles();
   const [problem, setProblem] = useState<string | null>(null);
-  const { layers, fontSize } = view;
+  const { layers } = view;
+  const fontSize = view.fontSize * useTextScale();
   const { links, notes } = song.meta;
   const shown = showSong(song, view, naming);
   const { sections, chords } = shown;
@@ -47,7 +54,7 @@ export function SongView({ song, view, naming, onChord, onStart }: Props) {
       <SongHead song={song} view={view} chords={chords} naming={naming} onChord={onChord} />
       {shown.tabsInOwnKey && <Note>{TABS_IN_OWN_KEY}</Note>}
 
-      {sections.map(({ id, label, lines }) => (
+      {firstLines(sections, 'lines', first).map(({ id, label, lines }) => (
         <View key={id} style={styles.section}>
           {label && <Text style={styles.label}>{label}</Text>}
           {shownItems(lines).map((item) => (
@@ -55,6 +62,8 @@ export function SongView({ song, view, naming, onChord, onStart }: Props) {
               {item.kind === 'words' && <SongLine text={item.line.text} chords={item.line.chords} fontSize={fontSize} onChord={onChord && open} tappable={chords} />}
               {item.kind === 'typed' && <TypedTab lines={item.lines} size={typedSize} />}
               {item.kind === 'tab' && <TabRows tab={item.tab} naming={naming} width={width} fontSize={fontSize} />}
+              {item.kind === 'chart' && <ChartRows chart={item.chart} width={width} fontSize={fontSize} onChord={onChord && open} tappable={chords} />}
+              {item.kind === 'piano' && <PianoRows piano={item.piano} accidentals={item.accidentals} naming={naming} width={width} fontSize={fontSize} />}
             </View>
           ))}
         </View>

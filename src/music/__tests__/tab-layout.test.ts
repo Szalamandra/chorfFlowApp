@@ -19,7 +19,7 @@ const meters: [string, Meter][] = [
   ['12/8', { beats: 12, unit: 8 }],
 ];
 const widths = [300, 331, 360, 393, 412, 480, 540, 600, 680, 760];
-const sizes = [9, 12, 15, 18, 22, 26, 30];
+const sizes = [9, 12, 15, 18, 22, 26, 30, 45, 60]; // up to a large practice text on a phone with a font twice as large
 const HUGE = 10_000_000; // every bar fits, so there is one row, and one row isn't stretched
 const EPSILON = 0.01;
 /** Stretching may leave a scale a rounding error below 1. That isn't "drawn smaller". */

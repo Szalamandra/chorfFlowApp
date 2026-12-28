@@ -1,24 +1,41 @@
-import { Stack, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { Stack } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { pickFile, sendFile } from '@/backup/files';
 import { readBackup, type Backup, type DamagedSong } from '@/backup/format';
+import { loadOwnSongs, missingSongs } from '@/backup/library-songs';
 import type { RestoreMode, RestorePlan } from '@/backup/plan-restore';
 import { Button } from '@/components/button';
 import { Note } from '@/components/note';
+import { Problem } from '@/components/problem';
 import { Sheet } from '@/components/sheet';
+import { messageOf } from '@/problem';
 import { useSettings } from '@/settings/settings-context';
 import { getStorage } from '@/storage/expo-database';
+import { useLoaded } from '@/storage/use-loaded';
 import { themed } from '@/theme';
 
-type State = { songs: number; lastExportAt: string | null; snapshot: { createdAt: string; songs: number } | null };
+type State = {
+  songs: number;
+  lastExportAt: string | null;
+  snapshot: { createdAt: string; songs: number } | null;
+  /** Songs that come with the app and aren't in the library. */
+  own: Backup | null;
+};
+async function loadState(): Promise<State> {
+  const { songs, backups } = await getStorage();
+  const list = await songs.list();
+  const { lastExportAt } = await backups.exportState();
+  return { songs: list.length, lastExportAt, snapshot: await backups.lastSnapshot(), own: missingSongs(loadOwnSongs(), list) };
+}
+
 type Chosen = { backup: Backup; damaged: DamagedSong[]; merge: RestorePlan; replace: RestorePlan };
 type Question = 'replace' | 'undo' | null;
 
 const songCount = (n: number) => (n === 1 ? '1 song' : `${n} songs`);
 const when = (date: string) => new Date(date).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const sentence = (parts: (string | false)[]) => parts.filter(Boolean).join(', ').replace(/, (?=[^,]*$)/, ' and ');
 
 function fileName(): string {
@@ -42,23 +59,13 @@ function describe(plan: RestorePlan, mode: RestoreMode): string {
 
 export default function BackupScreen() {
   const styles = useStyles();
+  const { bottom, left, right } = useSafeAreaInsets();
   const { reload, update } = useSettings();
-  const [state, setState] = useState<State | null>(null);
+  const { data: state, problem: unread, reload: refresh } = useLoaded(loadState);
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [question, setQuestion] = useState<Question>(null);
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<{ kind: 'success' | 'warning' | 'danger'; text: string } | null>(null);
-
-  const refresh = useCallback(async () => {
-    const { songs, backups } = await getStorage();
-    const { lastExportAt } = await backups.exportState();
-    setState({ songs: (await songs.list()).length, lastExportAt, snapshot: await backups.lastSnapshot() });
-  }, []);
-  useFocusEffect(
-    useCallback(() => {
-      refresh().catch((error: unknown) => setReport({ kind: 'danger', text: message(error) }));
-    }, [refresh]),
-  );
 
   const run = (work: () => Promise<typeof report>) => {
     setBusy(true);
@@ -69,7 +76,7 @@ export default function BackupScreen() {
         await refresh();
         setReport(done);
       })
-      .catch((error: unknown) => setReport({ kind: 'danger', text: message(error) }))
+      .catch((error: unknown) => setReport({ kind: 'danger', text: messageOf(error) }))
       .finally(() => setBusy(false));
   };
 
@@ -106,6 +113,14 @@ export default function BackupScreen() {
       return { kind: 'success', text: 'Restored. If this is not what you wanted, use "Undo last restore" below.' };
     });
 
+  const addOwn = () =>
+    run(async () => {
+      if (!state?.own) return null;
+      await (await getStorage()).backups.restore(state.own, 'merge');
+      setChosen(null);
+      return { kind: 'success', text: `${songCount(state.own.songs.length)} added.` };
+    });
+
   const undo = () =>
     run(async () => {
       await (await getStorage()).backups.undoRestore();
@@ -117,9 +132,10 @@ export default function BackupScreen() {
   const emptyLibrary = state?.songs === 0;
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView contentContainerStyle={[styles.page, { paddingBottom: 48 + bottom, paddingLeft: 16 + left, paddingRight: 16 + right }]}>
       <Stack.Screen options={{ title: 'Backup' }} />
       {report && <Note kind={report.kind}>{report.text}</Note>}
+      {unread && <Problem text={`This page could not be loaded. Details: ${unread}`} retry={refresh} />}
 
       <View style={styles.group}>
         <Text style={styles.heading}>Back up</Text>
@@ -128,7 +144,7 @@ export default function BackupScreen() {
             ? 'There are no songs to back up yet.'
             : `One file with ${state ? songCount(state.songs) : 'all songs'} and your settings. Keep it outside this phone, for example in your mail or on a computer.`}
         </Note>
-        <Note>{state?.lastExportAt ? `Last export: ${when(state.lastExportAt)}` : 'Never exported.'}</Note>
+        {state && <Note>{state.lastExportAt ? `Last export: ${when(state.lastExportAt)}` : 'Never exported.'}</Note>}
         <Button label="Export backup" kind="main" disabled={busy || !state || emptyLibrary} onPress={exportAll} />
       </View>
 
@@ -163,6 +179,14 @@ export default function BackupScreen() {
         )}
       </View>
 
+      {state?.own && (
+        <View style={styles.group}>
+          <Text style={styles.heading}>Your own songs</Text>
+          <Note>{`${songCount(state.own.songs.length)} from your collection ${state.own.songs.length === 1 ? "isn't" : "aren't"} in the library. The songs that are already here stay as they are.`}</Note>
+          <Button label={state.own.songs.length === 1 ? 'Add my song' : `Add my ${songCount(state.own.songs.length)}`} disabled={busy} onPress={addOwn} />
+        </View>
+      )}
+
       {state?.snapshot && (
         <View style={styles.group}>
           <Text style={styles.heading}>Undo</Text>
@@ -188,7 +212,7 @@ export default function BackupScreen() {
 }
 
 const useStyles = themed((c) => ({
-  page: { padding: 16, paddingBottom: 64, gap: 16, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  page: { paddingTop: 16, gap: 16, width: '100%', maxWidth: 720, alignSelf: 'center' },
   group: { gap: 10, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
   heading: { color: c.text, fontSize: 17, fontWeight: '700' },
   file: { gap: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: c.border },

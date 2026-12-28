@@ -1,6 +1,8 @@
-import { Pressable, Text } from 'react-native';
+import { Pressable } from 'react-native';
 
 import { themed } from '@/theme';
+
+import { FixedText } from './fixed-text';
 
 type Props = { label: string; hint?: string; chosen?: boolean; gold?: boolean; disabled?: boolean; onPress: () => void };
 
@@ -15,7 +17,7 @@ export function Chip({ label, hint, chosen = false, gold = false, disabled = fal
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.chip, chosen && styles.chosen, pressed && styles.pressed, disabled && styles.disabled]}>
-      <Text style={[styles.label, (gold || chosen) && styles.gold]}>{label}</Text>
+      <FixedText style={[styles.label, (gold || chosen) && styles.gold]}>{label}</FixedText>
     </Pressable>
   );
 }

@@ -6,7 +6,7 @@ import type { PdfChoice, PdfContent, PdfView } from '@/pdf/content';
 import { pageSize, pdfHtml } from '@/pdf/template';
 import { DEFAULT_VIEW, type Instrument, type Layers } from '@/settings/prefs';
 import { lineFromMarkup } from '@/song/samples';
-import type { SongDoc } from '@/song/schema';
+import { SCHEMA_VERSION, type SongDoc } from '@/song/schema';
 
 // Reading the HTML
 
@@ -80,7 +80,7 @@ type Page = Parameters<typeof pdfHtml>[0]['page'];
 
 let made = 0;
 const song = (meta: Partial<SongDoc['meta']> & { title: string }, ...parts: Part[]): SongDoc => ({
-  schemaVersion: 2,
+  schemaVersion: SCHEMA_VERSION,
   id: `00000000-0000-4000-8000-${String(++made).padStart(12, '0')}`,
   meta: { kind: 'lyrics', timeSignature: { beats: 4, unit: 4 }, capo: 0, links: [], notes: '', ...meta },
   sections: parts.map(([label, ...lines], s) => ({
@@ -96,7 +96,7 @@ const viewOf = (instrument: Instrument = 'guitar', transpose = 0, layers: Partia
   instrument,
 });
 
-const choose = (more: Partial<PdfChoice> = {}): PdfChoice => ({ content: 'screen', details: true, labels: true, tabs: true, diagrams: 'off', ...more });
+const choose = (more: Partial<PdfChoice> = {}): PdfChoice => ({ content: 'screen', details: true, labels: true, tabs: true, piano: true, diagrams: 'off', ...more });
 
 const PAGE: Page = { paper: 'a4', sideways: false, columns: 1, fontSize: 12 };
 
@@ -601,5 +601,138 @@ describe('pdfHtml: guitar tabs', () => {
     expect([rows(one(withTab(1))), kept(1)]).toEqual([1, true]);
     expect(rows(one(withTab(30)))).toBeGreaterThan(2);
     expect(kept(30)).toBe(false);
+  });
+});
+
+describe('pdfHtml: piano notes', () => {
+  /** Two notes for each hand in every bar, from C2 to C5. */
+  const piano = (bars: number, low = 36, high = 72) => ({
+    type: 'piano' as const,
+    id: 'piano',
+    timeSignature: { beats: 4, unit: 4 as const },
+    measures: Array.from({ length: bars }, (_, b) => ({
+      id: `p${b}`,
+      notes: [
+        { id: `p${b}-1`, tick: 0, durationTicks: 1920, midi: low, hand: 'L' as const },
+        { id: `p${b}-2`, tick: 0, durationTicks: 480, midi: high, hand: 'R' as const },
+        { id: `p${b}-3`, tick: 960, durationTicks: 240, midi: high - 1, hand: 'R' as const },
+      ],
+    })),
+  });
+  const tab = {
+    type: 'tab' as const,
+    id: 'tab',
+    timeSignature: { beats: 4, unit: 4 as const },
+    tuning: [64, 59, 55, 50, 45, 40],
+    measures: [{ id: 't1', notes: [{ id: 't1-1', tick: 0, durationTicks: 480, string: 6, fret: 23 }] }],
+  };
+  const withBlocks = (blocks: SongDoc['sections'][number]['blocks'], meta: Partial<SongDoc['meta']> = {}): SongDoc => {
+    const base = song({ title: 'Nocturne', ...meta }, ['Verse', '[C]plain words'], ['Theme']);
+    return { ...base, sections: base.sections.map((section, i) => (i === 1 ? { ...section, blocks } : section)) };
+  };
+  const both = withBlocks([tab, piano(4)]);
+  const pictures = (html: string) => found(html, /<div class="piano">([\s\S]*?)<\/div>/g);
+  const names = (html: string) => found(html, />([A-H][#b]?-?\d)<\/text>/g);
+  const onPiano = { view: viewOf('piano') };
+
+  test('every half tone from the lowest to the highest note has a line', () => {
+    const [first = ''] = pictures(one(withBlocks([piano(1)]), choose({ content: 'notes' })));
+    const lines = names(first);
+    expect(lines).toHaveLength(37);
+    expect([lines[0], lines[1], lines.at(-1)]).toEqual(['C5', 'B4', 'C2']);
+  });
+
+  test.each(pages)('a row fits its column and four fifths of the page: $paper, sideways $sideways, $columns column(s)', ({ paper, sideways, columns }) => {
+    const { width, height } = pageSize({ paper, sideways });
+    const column = (width - 84 - 26 * (columns - 1)) / columns;
+    for (const fontSize of [8, 12, 24])
+      for (const block of [piano(8), piano(8, 21, 108)]) {
+        const drawn = pictures(one(withBlocks([block]), choose({ content: 'notes' }), { page: { paper, sideways, columns, fontSize } })).map((picture) => {
+          const [, wide, x, y] = /width:([\d.]+)pt" [^>]*viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(picture) ?? [];
+          return { width: Number(wide), height: (Number(wide) * Number(y)) / Number(x) };
+        });
+        expect(drawn.length).toBeGreaterThan(0);
+        for (const row of drawn) {
+          expect(row.width).toBeLessThanOrEqual(column + 0.1);
+          expect(row.height).toBeLessThanOrEqual((height - 92) * 0.8 + 0.5);
+        }
+      }
+  });
+
+  test('"Piano notes" shows only them, whatever the song page shows', () => {
+    const html = one(both, choose({ content: 'notes' }));
+    expect(pictures(html).length).toBeGreaterThan(0);
+    expect(html).not.toMatch(/class="line tab"/);
+    expect(visible(html)).toContain('Theme');
+    expect(visible(html)).not.toMatch(/Verse|plain words/);
+  });
+
+  test('"Full arrangement" shows words, chords, the tab and the piano notes', () => {
+    const html = one(both, choose({ content: 'full' }), { view: viewOf('piano', 0, { lyrics: false }) });
+    expect(words(html)).toContain('plain words');
+    expect(chordNames(html)).toEqual(['C']);
+    expect(html).toMatch(/class="line tab"/);
+    expect(pictures(html).length).toBeGreaterThan(0);
+  });
+
+  test('a full arrangement with a capo has the chords of the guitarist, and says how the piano notes are written', () => {
+    const capo = withBlocks([tab, piano(1)], { capo: 3 });
+    const says = /The piano notes are written as they sound, without the capo\./;
+    const html = one(capo, choose({ content: 'full' }), onPiano);
+    expect(chordNames(html)).toEqual(['C']);
+    expect(visible(html)).toMatch(says);
+    expect(visible(one(both, choose({ content: 'full' })))).not.toMatch(says);
+    expect(visible(one(capo, choose({ content: 'full', piano: false })))).not.toMatch(says);
+    expect(visible(one(capo, choose({ content: 'notes' })))).not.toMatch(says);
+  });
+
+  test('the switch and the Guitar side leave the piano notes out', () => {
+    expect(pictures(one(both, choose(), onPiano)).length).toBeGreaterThan(0);
+    expect(pictures(one(both, choose({ piano: false }), onPiano))).toEqual([]);
+    expect(pictures(one(both, choose()))).toEqual([]);
+    expect(pictures(one(both, choose({ content: 'guitar' }), onPiano))).toEqual([]);
+    expect(pictures(one(both, choose({ content: 'piano' }))).length).toBeGreaterThan(0);
+  });
+
+  test('the transpose moves the lines, and the capo does not', () => {
+    const top = (transpose: number, capo = 0) => names(pictures(one(withBlocks([piano(1)], { capo }), choose({ content: 'notes' }), { view: viewOf('piano', transpose) }))[0] ?? '')[0];
+    expect([top(0), top(2), top(-12 + 1), top(0, 5)]).toEqual(['C5', 'D5', 'C#4', 'C5']);
+  });
+
+  test('the hands are explained once, and only when both play', () => {
+    const says = /Filled notes are for the right hand/g;
+    expect(visible(one(withBlocks([piano(12)]), choose({ content: 'notes' }))).match(says)).toHaveLength(1);
+    const right = { ...piano(2), measures: piano(2).measures.map((bar) => ({ ...bar, notes: bar.notes.filter(({ hand }) => hand === 'R') })) };
+    expect(visible(one(withBlocks([right]), choose({ content: 'notes' })))).not.toMatch(says);
+  });
+});
+
+describe('pdfHtml: chord charts', () => {
+  /** 100 bars, the first with a name that HTML could misread. */
+  const chart = song({ title: 'Bars', key: 'C', capo: 2 }, ['Solo']);
+  chart.sections[0]!.blocks.push({
+    type: 'chart',
+    id: 'chart',
+    timeSignature: { beats: 4, unit: 4 },
+    measures: Array.from({ length: 100 }, (_, i) => ({ id: `m${i}`, chords: [{ id: `c${i}`, tick: 0, chord: i === 0 ? { text: 'A & <B>' } : { root: 'G', suffix: `${i}` } }] })),
+  });
+  const names = (html: string) => found(html, /<text[^>]*font-weight="bold"[^>]*>([^<]*)<\/text>/g).map(decode);
+  const all = (root: string) => ['A & <B>', ...Array.from({ length: 99 }, (_, i) => `${root}${i + 1}`)];
+
+  test.each<[PdfContent, string[]]>([
+    ['screen', all('G')],
+    ['chords', all('G')],
+    ['guitar', all('G')],
+    // As they sound with the capo on fret 2.
+    ['piano', all('A')],
+    ['lyrics', []],
+  ])('%s: every bar once and in order, on every paper', (content, expected) => {
+    for (const page of [{}, { columns: 2 as const, sideways: true }, { paper: 'letter' as const, fontSize: 24 }]) expect(names(one(chart, choose({ content }), { page }))).toEqual(expected);
+  });
+
+  test('a row never breaks: each one is a picture in a line of its own', () => {
+    const rows = found(one(chart), /<div class="line tab">([\s\S]*?)<\/div>/g);
+    expect(rows).toHaveLength(25);
+    for (const row of rows) expect(row.match(/<svg /g)).toHaveLength(1);
   });
 });

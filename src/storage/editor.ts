@@ -1,11 +1,19 @@
 import { AppState } from 'react-native';
 
+import type { Instrument } from '@/settings/prefs';
 import { createOpenSong } from '@/song/open-song';
 
 import { getStorage } from './expo-database';
 
 /** The song open in the editor. There is one, so its undo history outlives the editor page. */
 export const openSong = createOpenSong((song) => getStorage().then(({ songs }) => songs.save(song)));
+
+/** Turns the song page to the side where something new is shown. */
+export async function showInstrument(songId: string, instrument: Instrument): Promise<void> {
+  const { prefs } = await getStorage();
+  const view = await prefs.loadSongView(songId);
+  if (view.instrument !== instrument) await prefs.saveSongView(songId, { ...view, instrument });
+}
 
 // Android may close an app in the background at any time.
 AppState.addEventListener('change', (state) => {

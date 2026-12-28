@@ -1,71 +1,56 @@
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { Stack, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { FixedText } from '@/components/fixed-text';
 import { Icon } from '@/components/icon';
+import { Loading } from '@/components/loading';
 import { Note } from '@/components/note';
+import { Problem } from '@/components/problem';
+import { SearchField } from '@/components/search-field';
 import { orderSongs } from '@/pdf/content';
+import { notSaved } from '@/problem';
 import { useSettings } from '@/settings/settings-context';
 import { searchSongs } from '@/song/search';
 import { getStorage } from '@/storage/expo-database';
-import type { SongSummary } from '@/storage/song-repository';
+import { useLoaded } from '@/storage/use-loaded';
 import { themed, useColors } from '@/theme';
+
+const listSongs = async () => orderSongs(await (await getStorage()).songs.list(), 'az');
 
 /** Every song of the library, to tick the ones for the songbook. */
 export default function SongbookSongsScreen() {
   const styles = useStyles();
   const colors = useColors();
   const router = useRouter();
-  const { bottom } = useSafeAreaInsets();
+  const { bottom, left, right } = useSafeAreaInsets();
   const { settings, update } = useSettings();
   const { songbook } = settings;
-  const [library, setLibrary] = useState<SongSummary[]>([]);
+  const { data: library, problem: unread, reload } = useLoaded(listSongs);
   // Kept here as well, so that quick taps never wait for the settings to be saved.
-  const [chosen, setChosen] = useState(songbook.songs);
+  const [ticked, setTicked] = useState(songbook.songs);
   const [query, setQuery] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
 
-  useFocusEffect(
-    useCallback(() => {
-      const failed = (error: unknown) => setProblem(error instanceof Error ? error.message : String(error));
-      getStorage()
-        .then(({ songs }) => songs.list())
-        .then((songs) => {
-          setLibrary(orderSongs(songs, 'az'));
-          const ids = new Set(songs.map(({ id }) => id));
-          setChosen((before) => before.filter((id) => ids.has(id)));
-        })
-        .catch(failed);
-    }, []),
-  );
-
+  // A song that was deleted since then doesn't count.
+  const ids = library && new Set(library.map(({ id }) => id));
+  const chosen = ids ? ticked.filter((id) => ids.has(id)) : ticked;
   const choose = (songs: string[]) => {
-    setChosen(songs);
-    update({ songbook: { ...songbook, songs } }).catch((error: unknown) =>
-      setProblem(`Not saved: ${error instanceof Error ? error.message : String(error)}`),
-    );
+    setTicked(songs);
+    update({ songbook: { ...songbook, songs } }).catch((error: unknown) => setProblem(notSaved(error)));
   };
 
-  const found = searchSongs(library, query);
+  const found = searchSongs(library ?? [], query);
   const places = new Map(chosen.map((id, i) => [id, i + 1]));
   const missing = found.filter(({ id }) => !places.has(id)).map(({ id }) => id);
   const foundIds = new Set(found.map(({ id }) => id));
 
   return (
-    <View style={styles.page}>
+    <View style={[styles.page, { paddingLeft: left, paddingRight: right }]}>
       <Stack.Screen options={{ title: 'Choose songs' }} />
-      <TextInput
-        accessibilityLabel="Search songs"
-        placeholder="Search title or artist"
-        placeholderTextColor={colors.textSecondary}
-        style={styles.search}
-        value={query}
-        onChangeText={setQuery}
-        autoCorrect={false}
-        returnKeyType="search"
-      />
+      <SearchField value={query} onChange={setQuery} />
       <View style={styles.tools}>
         <Text style={styles.count}>{`${chosen.length} chosen`}</Text>
         {found.length > 0 &&
@@ -76,12 +61,13 @@ export default function SongbookSongsScreen() {
           ))}
       </View>
       {problem && <View style={styles.notice}><Note kind="danger">{problem}</Note></View>}
+      {unread && <View style={styles.notice}><Problem text={`Your songs could not be loaded. Details: ${unread}`} retry={reload} /></View>}
       <FlatList
         data={found}
         keyExtractor={(song) => song.id}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.list}
-        ListEmptyComponent={query.trim() ? <Note>No song matches “{query.trim()}”.</Note> : undefined}
+        ListEmptyComponent={!library ? unread ? undefined : <Loading /> : <Note>{query.trim() ? `No song matches “${query.trim()}”.` : 'There are no songs in the library yet.'}</Note>}
         renderItem={({ item: { id, title, artist } }) => {
           const place = places.get(id);
           return (
@@ -93,7 +79,7 @@ export default function SongbookSongsScreen() {
               onPress={() => choose(place === undefined ? [...chosen, id] : chosen.filter((other) => other !== id))}>
               <View style={[styles.box, place !== undefined && styles.ticked]}>
                 {place !== undefined &&
-                  (songbook.order === 'chosen' ? <Text style={styles.place}>{place}</Text> : <Icon name="check" size={20} color={colors.onAccent} />)}
+                  (songbook.order === 'chosen' ? <FixedText style={styles.place}>{place}</FixedText> : <Icon name="check" size={20} color={colors.onAccent} />)}
               </View>
               <View style={styles.words}>
                 <Text style={styles.title} numberOfLines={2}>{title}</Text>
@@ -112,7 +98,6 @@ export default function SongbookSongsScreen() {
 
 const useStyles = themed((c) => ({
   page: { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  search: { minHeight: 52, marginHorizontal: 16, marginTop: 8, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, color: c.text, fontSize: 17 },
   tools: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 64, paddingHorizontal: 16 },
   count: { flex: 1, color: c.text, fontSize: 17 },
   notice: { paddingHorizontal: 16, paddingBottom: 8 },

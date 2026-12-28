@@ -2,11 +2,13 @@ import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { firstChoice, withContent, type PdfContent, type PdfView } from '@/pdf/content';
+import { contentsFor, firstChoice, switchesFor, withContent, type PdfContent, type PdfView } from '@/pdf/content';
 import { canShare, printPdf, sharePdf } from '@/pdf/print';
 import type { PrintedSong } from '@/pdf/template';
+import { messageOf } from '@/problem';
 import type { PdfPrefs } from '@/settings/prefs';
 import { useSettings } from '@/settings/settings-context';
+import type { Parts } from '@/song/view';
 import { themed } from '@/theme';
 
 import { Button } from './button';
@@ -15,14 +17,16 @@ import { Note } from './note';
 import { SwitchRow, TextSizeRow } from './setting-rows';
 
 const SIZES = [8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 22, 24];
-const CONTENTS: { value: PdfContent; label: string }[] = [
-  { value: 'screen', label: 'As on screen' },
-  { value: 'lyrics', label: 'Lyrics' },
-  { value: 'chords', label: 'Chords' },
-  { value: 'guitar', label: 'Guitar sheet' },
-  { value: 'tab', label: 'Guitar tab' },
-  { value: 'piano', label: 'Piano sheet' },
-];
+const CONTENTS: Record<PdfContent, string> = {
+  screen: 'As on screen',
+  lyrics: 'Lyrics',
+  chords: 'Chords',
+  guitar: 'Guitar sheet',
+  tab: 'Guitar tab',
+  piano: 'Piano sheet',
+  notes: 'Piano notes',
+  full: 'Full arrangement',
+};
 
 /** `warning` is shown after the PDF is made, for songs that had to be left out. */
 export type PdfSource = { songs: PrintedSong[]; book: string | null; name: string; warning?: string };
@@ -30,8 +34,8 @@ export type PdfSource = { songs: PrintedSong[]; book: string | null; name: strin
 type Props = {
   /** What the song page shows, or null for a songbook. */
   view: PdfView | null;
-  /** Whether a song has guitar tabs. A songbook can always have some. */
-  tabs: boolean;
+  /** What the song has. A songbook can always have both. */
+  parts: Parts;
   /** Reads the songs at the moment the PDF is made. */
   load: () => Promise<PdfSource>;
   /** Why no PDF can be made yet. */
@@ -41,7 +45,7 @@ type Props = {
 };
 
 /** The choices for a PDF, with the buttons that make it. */
-export function PdfPage({ view, tabs, load, missing, children }: Props) {
+export function PdfPage({ view, parts, load, missing, children }: Props) {
   const styles = useStyles();
   const { bottom, left, right } = useSafeAreaInsets();
   const { settings, update } = useSettings();
@@ -50,8 +54,10 @@ export function PdfPage({ view, tabs, load, missing, children }: Props) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ kind: 'danger' | 'warning'; text: string } | null>(null);
 
+  const switches = switchesFor(parts, choice.content, view);
+
   const fail = (what: string) => (error: unknown) =>
-    setNote({ kind: 'danger', text: `${what}: ${error instanceof Error ? error.message : String(error)}` });
+    setNote({ kind: 'danger', text: `${what}: ${messageOf(error)}` });
   const change = (changes: Partial<PdfPrefs>) => {
     update({ pdf: { ...pdf, ...changes } }).catch(fail('Not saved'));
   };
@@ -73,7 +79,7 @@ export function PdfPage({ view, tabs, load, missing, children }: Props) {
     <View style={styles.page}>
       <ScrollView contentContainerStyle={[styles.choices, { paddingLeft: 16 + left, paddingRight: 16 + right }]} keyboardShouldPersistTaps="handled">
         {children}
-        <ChoiceRow label="Content" value={choice.content} onChange={(content) => setChoice(withContent(choice, content, view, pdf.diagramsAt))} options={CONTENTS.filter(({ value }) => value !== 'tab' || (tabs && view !== null))} />
+        <ChoiceRow label="Content" value={choice.content} onChange={(content) => setChoice(withContent(choice, content, view, pdf.diagramsAt))} options={contentsFor(parts, view).map((value) => ({ value, label: CONTENTS[value] }))} />
         <ChoiceRow
           label="Chord diagrams"
           value={choice.diagrams}
@@ -90,7 +96,8 @@ export function PdfPage({ view, tabs, load, missing, children }: Props) {
         <View>
           <SwitchRow label="Song details" value={choice.details} onChange={(details) => setChoice({ ...choice, details })} />
           <SwitchRow label="Section labels" value={choice.labels} onChange={(labels) => setChoice({ ...choice, labels })} />
-          {tabs && <SwitchRow label="Guitar tabs" value={choice.tabs} onChange={(on) => setChoice({ ...choice, tabs: on })} />}
+          {switches.tabs && <SwitchRow label="Guitar tabs" value={choice.tabs} onChange={(tabs) => setChoice({ ...choice, tabs })} />}
+          {switches.piano && <SwitchRow label="Piano notes" value={choice.piano} onChange={(piano) => setChoice({ ...choice, piano })} />}
           <TextSizeRow sizes={SIZES} value={pdf.fontSize} onChange={(fontSize) => change({ fontSize })} />
         </View>
         <ChoiceRow

@@ -35,7 +35,7 @@ async function open() {
   return { songs: createSongRepository(database), prefs: createPrefsRepository(database), backups: createBackupRepository(database) };
 }
 
-export type Storage = Awaited<ReturnType<typeof open>>;
+type Storage = Awaited<ReturnType<typeof open>>;
 
 let storage: Promise<Storage> | undefined;
 

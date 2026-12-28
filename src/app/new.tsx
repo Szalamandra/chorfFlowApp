@@ -2,12 +2,18 @@ import { randomUUID } from 'expo-crypto';
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 
+import { ChoiceRow } from '@/components/choice-row';
 import { KindCards, MusicFields, NameFields } from '@/components/details-fields';
+import { blockPage } from '@/components/editor/blocks';
 import { FormPage } from '@/components/form-page';
 import { PastedText, readPasted, type Pasted } from '@/components/pasted-text';
+import { notSaved } from '@/problem';
 import { DEFAULT_VIEW } from '@/settings/prefs';
 import { useSettings } from '@/settings/settings-context';
 import { createSong, EMPTY_FORM, readDetails, type DetailsProblems } from '@/song/details';
+import type { BarBlock } from '@/song/edit-bars';
+import { newChart } from '@/song/edit-chart';
+import { newPiano } from '@/song/edit-piano';
 import { newTab } from '@/song/edit-tab';
 import { getStorage } from '@/storage/expo-database';
 
@@ -18,15 +24,17 @@ export default function NewSongScreen() {
   const [problems, setProblems] = useState<DetailsProblems>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [pasted, setPasted] = useState<Pasted>({ text: '', naming: chordNaming, roles: new Map() });
-  const [saved, setSaved] = useState<{ id: string; tab: string | null } | null>(null);
+  /** What an instrumental begins with. */
+  const [start, setStart] = useState<BarBlock['type']>('tab');
+  const [saved, setSaved] = useState<{ id: string; block: string | null } | null>(null);
 
   // Leaving waits until the page knows that everything is saved, so it doesn't ask about unsaved text.
   useEffect(() => {
     if (!saved) return;
-    const { id, tab } = saved;
+    const { id, block } = saved;
     router.replace({ pathname: '/song/[id]', params: { id } });
-    if (tab) router.push({ pathname: '/tab/[id]', params: { id, tab } });
-  }, [saved, router]);
+    if (block) router.push(blockPage(id, start, block));
+  }, [saved, start, router]);
 
   const unsaved = !saved && (pasted.text.trim() !== '' || JSON.stringify(form) !== JSON.stringify(EMPTY_FORM));
 
@@ -37,13 +45,13 @@ export default function NewSongScreen() {
       setFailure(Object.values(read.problems)[0] ?? null);
       return;
     }
-    const tab = form.kind === 'instrumental' ? newTab(read.details.timeSignature, randomUUID) : null;
+    const block = form.kind === 'instrumental' ? { tab: newTab, piano: newPiano, chart: newChart }[start](read.details.timeSignature, randomUUID) : null;
     const sections = readPasted(pasted, randomUUID).sections;
-    const song = createSong(randomUUID(), read.details, tab ? [...sections, { id: randomUUID(), label: '', blocks: [tab] }] : sections);
+    const song = createSong(randomUUID(), read.details, block ? [...sections, { id: randomUUID(), label: '', blocks: [block] }] : sections);
     getStorage()
-      .then(({ songs }) => songs.add(song, DEFAULT_VIEW))
-      .then(() => setSaved({ id: song.id, tab: tab?.id ?? null }))
-      .catch((error: unknown) => setFailure(`Not saved: ${error instanceof Error ? error.message : String(error)}`));
+      .then(({ songs }) => songs.add(song, block?.type === 'piano' ? { ...DEFAULT_VIEW, instrument: 'piano' } : DEFAULT_VIEW))
+      .then(() => setSaved({ id: song.id, block: block?.id ?? null }))
+      .catch((error: unknown) => setFailure(notSaved(error)));
   };
   const change = (changes: Partial<typeof form>) => {
     setForm({ ...form, ...changes });
@@ -55,6 +63,18 @@ export default function NewSongScreen() {
     <FormPage save="Save song" onSave={save} problem={failure} unsaved={unsaved}>
       <Stack.Screen options={{ title: 'New song' }} />
       <KindCards form={form} onChange={change} />
+      {form.kind === 'instrumental' && (
+        <ChoiceRow
+          label="Start with"
+          value={start}
+          onChange={setStart}
+          options={[
+            { value: 'tab', label: 'Guitar tab' },
+            { value: 'piano', label: 'Piano notes' },
+            { value: 'chart', label: 'Chord chart' },
+          ]}
+        />
+      )}
       <NameFields form={form} problems={problems} onChange={change} />
       {/* Text that was pasted before the choice stays, so it can't disappear unseen. */}
       {(form.kind === 'lyrics' || pasted.text.trim() !== '') && <PastedText pasted={pasted} onChange={setPasted} />}

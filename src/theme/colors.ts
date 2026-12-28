@@ -81,6 +81,21 @@ export const paperPiano = { ...paperGuitar, ivory: paper.background, gold: '#E9A
 /** A guitar tab on paper. */
 export const paperTab = { number: paper.text, string: paper.textSecondary, name: paper.textSecondary, mark: paper.chord } as const;
 
+/** A chord chart on paper. */
+export const paperChart = { chord: paper.chord, line: paper.textSecondary, mark: paper.textSecondary } as const;
+
+/** Piano notes on paper. The hands also differ on a printer without colours. */
+export const paperNotes = {
+  right: '#E9A93A',
+  onRight: paper.text,
+  left: paper.chord,
+  onLeft: paper.text,
+  name: paper.textSecondary,
+  line: paper.textSecondary,
+  thin: paper.border,
+  shade: '#F0EBDF',
+} as const;
+
 /** The instrument drawings look the same on both themes. */
 export const instrumentColors = {
   fretboard: '#3B2A1E',

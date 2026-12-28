@@ -1,10 +1,10 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
 
 import { KindField, MusicFields, NameFields } from '@/components/details-fields';
 import { FormPage } from '@/components/form-page';
-import { Note } from '@/components/note';
+import { SongWaiting } from '@/components/problem';
+import { notSaved } from '@/problem';
 import { useSettings } from '@/settings/settings-context';
 import { applyDetails, detailsForm, readDetails, type DetailsProblems } from '@/song/details';
 import type { SongDoc } from '@/song/schema';
@@ -15,12 +15,7 @@ export default function DetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [state] = useSong(id);
   if (state.status === 'ok') return <EditDetails song={state.song} />;
-  return (
-    <View style={{ padding: 20 }}>
-      <Stack.Screen options={{ title: 'Song details' }} />
-      {state.status === 'problem' && <Note kind="danger">{state.problem}</Note>}
-    </View>
-  );
+  return <SongWaiting title="Song details" state={state} />;
 }
 
 function EditDetails({ song }: { song: SongDoc }) {
@@ -48,7 +43,7 @@ function EditDetails({ song }: { song: SongDoc }) {
     getStorage()
       .then(({ songs }) => songs.save(applyDetails(song, read.details)))
       .then(() => setSaved(true))
-      .catch((error: unknown) => setFailure(`Not saved: ${error instanceof Error ? error.message : String(error)}`));
+      .catch((error: unknown) => setFailure(notSaved(error)));
   };
   const change = (changes: Partial<typeof form>) => {
     setForm({ ...form, ...changes });

@@ -1,6 +1,7 @@
 // Draws a fretboard or a keyboard as an SVG picture. The screen and the PDF use the same drawings.
 import type { ChordNotes } from './chord-notes';
 import type { GuitarShape } from './guitar-shapes';
+import { isBlackKey } from './note-names';
 import { pitchOf } from './transpose';
 
 type InstrumentColors = { fretboard: string; ivory: string; ebony: string; gold: string; onGold: string };
@@ -82,7 +83,7 @@ export function describeShape({ frets }: GuitarShape): string {
   return `Strings from low to high: ${frets.map((fret) => (fret === null ? 'muted' : fret === 0 ? 'open' : `fret ${fret}`)).join(', ')}`;
 }
 
-export type PianoKey = { midi: number; name: string };
+type PianoKey = { midi: number; name: string };
 
 /** The notes of a chord as keys, going upwards from the root, with a bass note below them. */
 export function pianoKeys({ notes, bass }: ChordNotes): PianoKey[] {
@@ -94,7 +95,6 @@ export function pianoKeys({ notes, bass }: ChordNotes): PianoKey[] {
   });
 }
 
-const isBlack = (midi: number) => [1, 3, 6, 8, 10].includes(midi % 12);
 const WHITE = 28;
 const BLACK = 18;
 const WHITE_HEIGHT = 118;
@@ -115,7 +115,7 @@ export function drawPiano(keys: readonly PianoKey[], colors: DiagramColors, smal
   for (let midi = from; midi <= to; midi++) {
     const name = names.get(midi);
     const size = (text: string) => (text.length > 1 ? 11 : 14);
-    if (isBlack(midi)) {
+    if (isBlackKey(midi)) {
       black.push(rect(x - BLACK / 2, 1, BLACK, BLACK_HEIGHT, name ? colors.gold : colors.ebony, `rx="3" stroke="${colors.ebony}" stroke-width="1"`));
       if (name && !small) black.push(label(x, BLACK_HEIGHT - 14, size(name), colors.onGold, name));
     } else {

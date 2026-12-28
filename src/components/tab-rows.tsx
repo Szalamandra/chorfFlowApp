@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import type { ChordNaming } from '@/music/chord';
@@ -8,6 +8,8 @@ import { stringNames, tuningNote } from '@/music/tunings';
 import type { TabBlock } from '@/song/schema';
 import type { ShownLine } from '@/song/shown';
 import { themed, useColors } from '@/theme';
+
+import { BarLight, type Lights } from './practice/light';
 
 /** The size of the fret numbers, compared with the words. */
 export const FRET_SCALE = 0.75;
@@ -32,9 +34,11 @@ type RowProps = {
   naming: ChordNaming;
   /** The first row also names an unusual tuning. */
   first: boolean;
+  /** The current bar lights up in practice mode. `index` is the number of this row on the page. */
+  lit?: { index: number; lights: Lights } | undefined;
 };
 
-export const TabRowPicture = memo(function TabRowPicture({ row, tuning, naming, first }: RowProps) {
+export const TabRowPicture = memo(function TabRowPicture({ row, tuning, naming, first, lit }: RowProps) {
   const styles = useStyles();
   const { text, textSecondary, accentText } = useColors();
   const { svg } = drawTabRow(row, stringNames(tuning, naming), { number: text, string: textSecondary, name: textSecondary, mark: accentText });
@@ -48,7 +52,10 @@ export const TabRowPicture = memo(function TabRowPicture({ row, tuning, naming, 
         accessibilityRole="image"
         accessibilityLabel={from === to ? `Guitar tab, bar ${from}` : `Guitar tab, bars ${from} to ${to}`}
         style={{ width: row.width * row.scale, height: row.height * row.scale }}>
-        <SvgXml xml={svg} width="100%" height="100%" />
+        {lit && <BarLight index={lit.index} lights={lit.lights} bars={row.bars.map(({ x, width }) => ({ x: x * row.scale, width: width * row.scale }))} />}
+        <View style={StyleSheet.absoluteFill}>
+          <SvgXml xml={svg} width="100%" height="100%" />
+        </View>
       </View>
     </View>
   );
@@ -60,7 +67,7 @@ export function TypedTab({ lines, size }: { lines: readonly ShownLine[]; size: n
   return (
     <View>
       {lines.map(({ id, text }) => (
-        <Text key={id} numberOfLines={1} ellipsizeMode="clip" style={[styles.typed, { fontSize: size, lineHeight: size * 1.3 }]}>
+        <Text key={id} allowFontScaling={false} numberOfLines={1} ellipsizeMode="clip" style={[styles.typed, { fontSize: size, lineHeight: size * 1.3 }]}>
           {text.replace(/ /g, '\u00A0')}
         </Text>
       ))}

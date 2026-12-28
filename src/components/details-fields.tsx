@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useSettings } from '@/settings/settings-context';
 import type { DetailsForm, DetailsProblems } from '@/song/details';
 import { themed, useColors } from '@/theme';
+import { useTextScale } from '@/theme/text-scale';
 
 import { Button } from './button';
 import { ChoiceRow } from './choice-row';
@@ -16,13 +17,14 @@ type Props = {
 };
 
 const KINDS = [
-  { kind: 'lyrics', name: 'With lyrics', about: 'Words with chords. You can add guitar tabs too.' },
-  { kind: 'instrumental', name: 'Instrumental', about: 'Starts with an empty guitar tab.' },
+  { kind: 'lyrics', name: 'With lyrics', about: 'Words with chords. You can add tabs and piano notes too.' },
+  { kind: 'instrumental', name: 'Instrumental', about: 'Without words, for guitar or piano.' },
 ] as const;
 
 /** The first choice for a new song. */
 export function KindCards({ form, onChange }: Omit<Props, 'problems'>) {
   const styles = useStyles();
+  const textScale = useTextScale();
   const { accentText } = useColors();
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel="Type of song" style={styles.cards}>
@@ -34,7 +36,7 @@ export function KindCards({ form, onChange }: Omit<Props, 'problems'>) {
             accessibilityRole="radio"
             accessibilityLabel={name}
             accessibilityState={{ checked: chosen }}
-            style={[styles.card, chosen && styles.chosen]}
+            style={[styles.card, { flexBasis: 150 * textScale }, chosen && styles.chosen]}
             onPress={() => onChange({ kind })}>
             <Icon name={kind === 'lyrics' ? 'words' : 'guitar'} size={34} color={accentText} />
             <Text style={styles.cardName}>{name}</Text>
@@ -113,8 +115,9 @@ export function MusicFields({ form, problems, onChange, keyHelp }: Props & { key
 }
 
 const useStyles = themed((c) => ({
-  cards: { flexDirection: 'row', gap: 10 },
-  card: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 16, paddingHorizontal: 10, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
+  // Side by side, or below each other when large text needs the width.
+  cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  card: { flexGrow: 1, alignItems: 'center', gap: 6, paddingVertical: 16, paddingHorizontal: 10, borderRadius: 16, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
   chosen: { borderColor: c.accentText, backgroundColor: c.surfaceRaised },
   cardName: { color: c.text, fontSize: 17, fontWeight: '700' },
   about: { color: c.textSecondary, fontSize: 14, lineHeight: 19, textAlign: 'center' },

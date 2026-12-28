@@ -5,9 +5,9 @@ import { produce } from 'immer';
 import { editLineText } from '@/music/edit-line';
 import { countLetters, splitLetters } from '@/music/graphemes';
 
+import { freshBar, type NewId } from './edit-bars';
 import type { Block, Chord, LyricLine, Section, SongDoc } from './schema';
 
-type NewId = () => string;
 export type Direction = -1 | 1;
 type Mark = LyricLine['chords'][number];
 
@@ -206,9 +206,10 @@ export function move(song: SongDoc, id: string, direction: Direction): SongDoc {
 
 function copyBlock(block: Block, newId: NewId): Block {
   if (block.type === 'lyric') return { ...block, id: newId(), chords: block.chords.map((mark) => ({ ...mark, id: newId() })) };
-  if (block.type === 'tab')
-    return { ...block, id: newId(), measures: block.measures.map(({ notes }) => ({ id: newId(), notes: notes.map((note) => ({ ...note, id: newId() })) })) };
-  return { ...block, id: newId(), measures: block.measures.map(({ notes }) => ({ id: newId(), notes: notes.map((note) => ({ ...note, id: newId() })) })) };
+  // Told apart only for TypeScript: each kind keeps its own kind of bars.
+  if (block.type === 'tab') return { ...block, id: newId(), measures: block.measures.map((bar) => freshBar(bar, newId)) };
+  if (block.type === 'piano') return { ...block, id: newId(), measures: block.measures.map((bar) => freshBar(bar, newId)) };
+  return { ...block, id: newId(), measures: block.measures.map((bar) => freshBar(bar, newId)) };
 }
 
 /** Puts a copy of a line or a section directly below it. */

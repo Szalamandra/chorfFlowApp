@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Text, View, type LayoutChangeEvent } from 'react-native';
+import { useCallback, useEffect, useImperativeHandle, useState, type ReactNode, type RefObject } from 'react';
+import { Pressable, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
-  cancelAnimation,
   scrollTo,
   useAnimatedReaction,
   useAnimatedRef,
@@ -11,33 +10,29 @@ import Animated, {
   useDerivedValue,
   useFrameCallback,
   useSharedValue,
-  withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
-import { advance, landing, lineAt, range, samePlace, stack, timeAt, type LineBox } from '@/practice/scroll';
 import type { ChordNaming } from '@/music/chord';
-import { layoutTab } from '@/music/tab-layout';
-import { shownItems, typedTabSize, type ShownItem, type ShownSection } from '@/song/shown';
-import { themed } from '@/theme';
+import type { LineBox } from '@/practice/scroll';
+import { sharesOf, type SongClock } from '@/practice/song-clock';
+import { buildTimeline, leaps, lightAt, NO_TIMELINE, passAt, placeAt, repeatAt, repeatTimes, sameTime, tapTime, timeAt, type Stop } from '@/practice/timeline';
+import type { ShownSection } from '@/song/shown';
+import { themed, useColors } from '@/theme';
 
-import { FRET_SCALE } from '../tab-rows';
-import { PracticeLine, type PracticeItem } from './practice-line';
+import { Icon } from '../icon';
+import { PageText, SIDES, usePage } from './page';
 
 /** The reading guide stands at this part of the height. */
 const GUIDE = 0.35;
 /** After a finger or a wheel moved the text, playing waits until it has been still for this long. */
 const SETTLE_MS = 150;
-/** A longer pause between two frames counts as this, so the text never leaps ahead. */
-const LONGEST_FRAME_MS = 100;
+/** A longer pause between two frames counts as this, so the text never leaps ahead. Music doesn't wait, so real times allow more. */
+const LONGEST_FRAME_MS = { height: 100, bars: 1000, taps: 1000 };
+/** How fast the text moves to another place: after this time, about a third of the way is left. */
+const GLIDE_MS = 90;
 const DOT = 9;
-const HEAD = 'head';
-const SIDES = { paddingLeft: 22, paddingRight: 18 };
-
-function practiceItems(item: ShownItem, width: number, fontSize: number): PracticeItem[] {
-  if (item.kind !== 'tab') return [item];
-  return layoutTab(item.tab, width, fontSize * FRET_SCALE).map((row, i) => ({ id: row.id, kind: 'row', row, tuning: item.tab.tuning, first: i === 0 }));
-}
+const SKIP = 52;
 
 export type PracticeHandle = {
   /** Gets ready to play, and tells whether that is from the first line. */
@@ -47,14 +42,19 @@ export type PracticeHandle = {
 
 type Props = {
   sections: readonly ShownSection[];
+  bpm: number | undefined;
   /** Shown above the first line. */
   head: ReactNode;
   fontSize: number;
   naming: ChordNaming;
   /** The text moves while this is true. */
   running: boolean;
-  /** How long the whole song takes, in seconds. */
-  length: number;
+  /** Has to stay the same while nothing in it changes. */
+  clock: SongClock;
+  /** What lights up besides the line. Has to stay the same while nothing in it changes. */
+  show: { bars: boolean; chords: boolean };
+  /** The IDs of the chords above each line of words, by the ID of the line. */
+  chordIds: ReadonlyMap<string, readonly string[]>;
   onPassed: (seconds: number) => void;
   onEnd: () => void;
   ref: RefObject<PracticeHandle | null>;
@@ -63,109 +63,124 @@ type Props = {
 /**
  * The text of a song, moving past a fixed reading guide.
  *
- * `at` is the point of the page that stands at the guide, and everything follows from it. It is kept as an exact
- * number, because the screen can only scroll by whole dots. It changes on the thread that draws, so other work
- * in the app can't make the text stutter.
+ * Everything follows from `time`. The place on the page wouldn't be enough, because it can't tell the first chorus
+ * from the second. `slide` is how far the text still is from the place that belongs to the time: after a tap or at
+ * a repeat, it gets smaller until the text has arrived. Both change on the thread that draws, so other work in the
+ * app can't make the text stutter.
  */
-export function PracticeSong({ sections, head, fontSize, naming, running, length, onPassed, onEnd, ref }: Props) {
+export function PracticeSong({ sections, bpm, head, fontSize, naming, running, clock, show, chordIds, onPassed, onEnd, ref }: Props) {
   const styles = useStyles();
+  const { accentText, onAccent } = useColors();
   const [{ width, height }, setWindow] = useState({ width: 0, height: 0 });
-  const textWidth = width - SIDES.paddingLeft - SIDES.paddingRight;
   const guide = Math.round(height * GUIDE);
 
   const scroller = useAnimatedRef<Animated.ScrollView>();
-  const lines = useSharedValue<LineBox[]>([]);
-  const at = useSharedValue(0);
+  const timeline = useSharedValue(NO_TIMELINE);
+  const time = useSharedValue(0);
+  const slide = useSharedValue(0);
+  /** The text goes to its place, also when the song is paused. */
+  const gliding = useSharedValue(false);
   const guideAt = useSharedValue(0);
   const moving = useSharedValue(false);
-  const seconds = useSharedValue(length);
   const touching = useSharedValue(false);
   const settling = useSharedValue(0);
-  const jumping = useSharedValue(false);
+  /** The time when a finger began to move the text. */
+  const grabbed = useSharedValue(0);
+  /** The next repeat will be left out. */
+  const skipping = useSharedValue(false);
+  /** The button for it is there, and whether it was pressed. */
+  const [offer, setOffer] = useState({ shown: false, chosen: false });
 
   useEffect(() => guideAt.set(guide), [guide, guideAt]);
   useEffect(() => moving.set(running), [running, moving]);
-  useEffect(() => seconds.set(length), [length, seconds]);
 
-  // The heading, labels and lines, from top to bottom. Their places follow from their heights, because the
-  // browser preview reports when something gets another size, but not when it only moves.
-  const items = useMemo(() => {
-    let number = 0;
-    return [
-      { id: HEAD, gap: 0, isLine: false as const, label: null },
-      ...sections.flatMap(({ id, label, lines: shown }) => [
-        ...(label === null ? [] : [{ id: `label ${id}`, gap: fontSize * 1.1, isLine: false as const, label }]),
-        ...shownItems(shown)
-          .flatMap((item) => practiceItems(item, textWidth, fontSize))
-          .map((item, i) => ({ id: item.id, gap: fontSize * (i === 0 && label === null ? 1.1 : 0.4), isLine: true as const, item, index: number++ })),
-      ]),
-    ];
-  }, [sections, fontSize, textWidth]);
-  const typedSize = typedTabSize(sections, fontSize, textWidth);
-
-  const heights = useRef(new Map<string, number>());
-  const latest = useRef(items);
-  const waiting = useRef<number | null>(null);
-  const place = useCallback(() => {
-    if (waiting.current !== null) return;
-    waiting.current = requestAnimationFrame(() => {
-      waiting.current = null;
-      const next = stack(latest.current, heights.current);
-      if (!next) return;
+  const onPlaced = useCallback(
+    (lines: LineBox[], stops: Stop[]) => {
+      const next = buildTimeline({ clock: clock.clock, shares: sharesOf(clock, stops, lines), stops, lines, length: clock.length, repeats: clock.repeats });
       scheduleOnUI(() => {
         'worklet';
-        const before = lines.get();
-        cancelAnimation(at);
-        at.set(before.length > 0 ? samePlace(before, next, at.get()) : range(next).start);
-        lines.set(next);
+        time.set(sameTime(timeline.get(), next, time.get()));
+        timeline.set(next);
       });
-    });
-  }, [at, lines]);
-  const onHeight = useCallback(
-    (id: string, { nativeEvent }: LayoutChangeEvent) => {
-      if (heights.current.get(id) === nativeEvent.layout.height) return;
-      heights.current.set(id, nativeEvent.layout.height);
-      place();
     },
-    [place],
+    [clock, time, timeline],
   );
-  useEffect(() => {
-    latest.current = items;
-    place();
-  }, [items, place]);
-  useEffect(
-    () => () => {
-      if (waiting.current !== null) cancelAnimationFrame(waiting.current);
-    },
-    [],
-  );
+  const page = usePage({ sections, bpm, fontSize, width: width - SIDES.paddingLeft - SIDES.paddingRight, ready: height > 0, onPlaced });
 
-  const current = useDerivedValue(() => lineAt(lines.get(), at.get()));
+  const current = useDerivedValue(() => {
+    const { passes } = timeline.get();
+    return passes[passAt(passes, time.get())]?.stop ?? -1;
+  });
+  const bar = useDerivedValue(() => (timeline.get().clock === 'height' ? -1 : lightAt(timeline.get(), time.get()).bar));
+  const chord = useDerivedValue(() => (timeline.get().clock === 'height' ? null : lightAt(timeline.get(), time.get()).chord));
 
   useAnimatedReaction(
-    () => at.get() - guideAt.get(),
+    () => placeAt(timeline.get(), time.get()) + slide.get() - guideAt.get(),
     (offset) => {
       if (!touching.get() && settling.get() <= 0) scrollTo(scroller, 0, offset, false);
     },
   );
   useAnimatedReaction(
-    () => Math.floor(timeAt(lines.get(), at.get(), seconds.get()) + 0.001),
+    () => Math.floor(time.get() + 0.001),
     (now, before) => {
       if (now !== before) scheduleOnRN(onPassed, now);
     },
   );
 
+  useAnimatedReaction(
+    () => (repeatAt(timeline.get(), time.get()) < 0 ? 0 : skipping.get() ? 2 : 1),
+    (now, before) => {
+      if (now !== before) scheduleOnRN(setOffer, { shown: now > 0, chosen: now === 2 });
+    },
+  );
+
+  /** Goes to another time. The text follows with a short movement. */
+  const seek = (to: number) => {
+    'worklet';
+    slide.set(slide.get() + placeAt(timeline.get(), time.get()) - placeAt(timeline.get(), to));
+    gliding.set(true);
+    settling.set(0);
+    skipping.set(false);
+    time.set(to);
+  };
+  const skip = () => {
+    'worklet';
+    const song = timeline.get();
+    const { start, end } = repeatTimes(song, repeatAt(song, time.get()));
+    if (time.get() >= start) seek(Math.min(end, song.length));
+    // The line at the guide comes to its end first. A second tap takes it back.
+    else skipping.set(!skipping.get());
+  };
+
   useFrameCallback(({ timeSincePreviousFrame }) => {
-    const passed = Math.min(timeSincePreviousFrame ?? 0, LONGEST_FRAME_MS);
+    const passed = timeSincePreviousFrame ?? 0;
     if (touching.get()) return;
     if (settling.get() > 0) {
-      settling.set(settling.get() - passed);
+      settling.set(settling.get() - Math.min(passed, LONGEST_FRAME_MS.height));
       return;
     }
-    if (!moving.get() || jumping.get() || lines.get().length === 0) return;
-    const next = advance(lines.get(), at.get(), passed / 1000, seconds.get());
-    at.set(next);
-    if (next >= range(lines.get()).end) {
+    const song = timeline.get();
+    const plays = moving.get() && song.passes.length > 0;
+    if (plays || gliding.get()) {
+      const left = slide.get() * Math.exp(-passed / GLIDE_MS);
+      slide.set(Math.abs(left) < 0.5 ? 0 : left);
+      if (Math.abs(left) < 0.5) gliding.set(false);
+    }
+    if (!plays) return;
+
+    const now = time.get();
+    let next = now + Math.min(passed, LONGEST_FRAME_MS[song.clock]) / 1000;
+    if (skipping.get()) {
+      const { start, end } = repeatTimes(song, repeatAt(song, now));
+      if (next >= start) {
+        skipping.set(false);
+        next += end - start;
+      }
+    }
+    next = Math.min(song.length, next);
+    if (leaps(song, now, next)) slide.set(slide.get() + placeAt(song, now) - placeAt(song, next));
+    time.set(next);
+    if (next >= song.length - 1e-6) {
       moving.set(false);
       scheduleOnRN(onEnd);
     }
@@ -173,8 +188,9 @@ export function PracticeSong({ sections, head, fontSize, naming, running, length
 
   const onScroll = useAnimatedScrollHandler({
     onBeginDrag: () => {
-      cancelAnimation(at);
-      jumping.set(false);
+      gliding.set(false);
+      skipping.set(false);
+      grabbed.set(time.get());
       touching.set(true);
     },
     onEndDrag: () => {
@@ -184,40 +200,40 @@ export function PracticeSong({ sections, head, fontSize, naming, running, length
     onScroll: ({ contentOffset }) => {
       // The app's own scrolling also ends up here, and has nothing to tell.
       if (!touching.get() && settling.get() <= 0) return;
-      at.set(contentOffset.y + guideAt.get());
+      const y = contentOffset.y + guideAt.get();
+      const now = timeAt(timeline.get(), y, grabbed.get());
+      time.set(now);
+      // Above the first line, the text stays where the finger left it until the song plays.
+      slide.set(y - placeAt(timeline.get(), now));
       if (!touching.get()) settling.set(SETTLE_MS);
     },
   });
   // A mouse wheel, in the browser preview, isn't a drag.
-  const wheel = { onWheel: () => settling.set(SETTLE_MS) } as object;
+  const wheel = {
+    onWheel: () => {
+      if (settling.get() <= 0) grabbed.set(time.get());
+      gliding.set(false);
+      settling.set(SETTLE_MS);
+    },
+  } as object;
 
-  const jump = (to: number) => {
-    'worklet';
-    settling.set(0);
-    jumping.set(true);
-    at.set(withTiming(to, { duration: 300 }, () => jumping.set(false)));
-  };
-  const tap = Gesture.Tap().onEnd(({ y }, success) => {
-    if (success && lines.get().length > 0) jump(landing(lines.get(), y));
+  const tap = Gesture.Tap().onEnd(({ x, y }, success) => {
+    if (success && timeline.get().passes.length > 0) seek(tapTime(timeline.get(), x - SIDES.paddingLeft, y, time.get()));
   });
 
-  useImperativeHandle(ref, () => {
-    // Set from here, and not from a scheduled function, so that it always comes before the first frame of playing.
-    const toStart = () => jump(range(lines.get()).start);
-    return {
-      toStart,
-      prepare: () => {
-        const { start, end } = range(lines.get());
-        const y = at.get();
-        // Above the first line there is nothing to play, and at the end the song starts again.
-        if (y < start || y >= end) toStart();
-        return y <= start + 1 || y >= end ? 'start' : 'middle';
-      },
-    };
-  });
+  // Set from here, and not from a scheduled function, so that it always comes before the first frame of playing.
+  useImperativeHandle(ref, () => ({
+    toStart: () => seek(0),
+    prepare: () => {
+      const now = time.get();
+      const ended = now >= timeline.get().length - 1e-6;
+      if (ended) seek(0);
+      return ended || now < 0.05 ? 'start' : 'middle';
+    },
+  }));
 
   const dot = useAnimatedStyle(() => ({
-    transform: [{ translateY: timeAt(lines.get(), at.get(), 1) * Math.max(0, height - DOT) }],
+    transform: [{ translateY: (time.get() / (timeline.get().length || 1)) * Math.max(0, height - DOT) }],
   }));
 
   return (
@@ -227,17 +243,8 @@ export function PracticeSong({ sections, head, fontSize, naming, running, length
           <Animated.ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} {...wheel}>
             <GestureDetector gesture={tap}>
               {/* Room at both ends, so that the first and the last line can reach the guide. */}
-              <View collapsable={false} style={[styles.page, { paddingBottom: height - guide }]}>
-                <View style={[styles.head, { minHeight: guide }]} onLayout={(event) => onHeight(HEAD, event)}>{head}</View>
-                {items.map((item) =>
-                  item.isLine ? (
-                    <PracticeLine key={item.id} item={item.item} index={item.index} current={current} fontSize={fontSize} typedSize={typedSize} naming={naming} gap={item.gap} onHeight={onHeight} />
-                  ) : (
-                    item.label !== null && (
-                      <Text key={item.id} style={[styles.label, { marginTop: item.gap }]} onLayout={(event) => onHeight(item.id, event)}>{item.label}</Text>
-                    )
-                  ),
-                )}
+              <View collapsable={false} style={[SIDES, { paddingBottom: height - guide }]}>
+                <PageText page={page} head={head} headHeight={guide} naming={naming} lights={{ current, bar, chord }} show={show} chordIds={chordIds} />
               </View>
             </GestureDetector>
           </Animated.ScrollView>
@@ -245,6 +252,16 @@ export function PracticeSong({ sections, head, fontSize, naming, running, length
           <View pointerEvents="none" style={styles.track}>
             <Animated.View style={[styles.dot, dot]} />
           </View>
+          {offer.shown && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Skip the repeat"
+              accessibilityState={{ selected: offer.chosen }}
+              onPress={() => scheduleOnUI(skip)}
+              style={[styles.skip, { top: Math.max(4, guide - SKIP - fontSize * 2) }, offer.chosen && styles.skipChosen]}>
+              <Icon name="skip" size={28} color={offer.chosen ? onAccent : accentText} />
+            </Pressable>
+          )}
         </>
       )}
     </View>
@@ -253,10 +270,10 @@ export function PracticeSong({ sections, head, fontSize, naming, running, length
 
 const useStyles = themed((c) => ({
   window: { flex: 1 },
-  page: SIDES,
-  head: { justifyContent: 'flex-end', paddingTop: 8 },
-  label: { color: c.textSecondary, fontSize: 16, fontWeight: '700' },
   guide: { position: 'absolute', left: 0, width: 8, height: 4, borderRadius: 2, backgroundColor: c.accentText },
+  // Above the line at the guide, where the words have already been sung.
+  skip: { position: 'absolute', right: 14, width: SKIP, height: SKIP, borderRadius: SKIP / 2, borderWidth: 1, borderColor: c.accentText, backgroundColor: c.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  skipChosen: { backgroundColor: c.accent },
   track: { position: 'absolute', right: 3, top: 0, bottom: 0, width: 3, borderRadius: 2, backgroundColor: c.border },
   dot: { position: 'absolute', left: -3, width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: c.accentText },
 }));

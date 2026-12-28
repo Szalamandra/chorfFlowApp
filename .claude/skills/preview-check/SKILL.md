@@ -24,6 +24,10 @@ description: Check a ChordFlow screen in the browser preview by clicking, typing
 - Type into fields by their accessibility label: `fill:Title=text`. `click:` finds an element by its text or its accessibility label.
 - To test typing, `click:` a line and use `type:` and `key:`, which press real keys. In the editor every word is an element of its own, so click one word, not the whole line.
 - The grid of the tab editor has no texts to click. Use `tap:bar-1@60,20`: 60 to the right and 20 down from the corner of that bar. A place is 40 wide and 44 high. Only bars near the screen exist, so go to one with `click:Bar 9` first.
+- In the chart editor, click bars and places by name: `click:Bar 2: F, G` (what the bar holds; `Bar 4: the same again` for `%`), `click:Beat 4½`, `click:Put Am here`, `click:Next bar`. With nothing used yet, the button is "Choose a chord", later "Another chord".
+- Tapping along: `click:Tap along` in practice mode, then `click:Start` and `click:Next line` ("Bars begin" before a tab, notes or a chart, "Next chord, G" for a chord, "Song ends" at the end). A line in the text is clicked by one of its words. To measure when lines light up, watch the opacity of the element with the box shadow in each line.
+- The length button in practice mode has the time in its name, such as `click:Song length 0:13` or `click:Song length about 1:00`.
+- In the piano editor, choose a time with `click:Bar 1` and `click:Next time`, and click keys by name, such as `click:Key C4` (H instead of B with Hungarian names). `click:+` finds the last "+" on the page, which is "Longer". A new bar is `click:Add a bar at the end`.
 - The library draws only the songs near the screen. Use `fill:Search songs=` before clicking a song.
 - To measure something, such as speed or the place of a line, write a small script in the session's temporary folder and run it in the page with `eval:<file>`. It can return a promise.
 - The browser reports when an element changes size, but not when it only moves. Don't rely on `y` from `onLayout`.

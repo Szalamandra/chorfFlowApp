@@ -6,7 +6,7 @@ import type { Chord, LyricLine, Section } from './schema';
 
 export type LineRole = 'chords' | 'words';
 export type SourceLine = { line: number; role: LineRole | 'inline' | 'label' };
-export type ImportOptions = {
+type ImportOptions = {
   naming: ChordNaming;
   newId: () => string;
   /** Lines switched by hand, by their number in the pasted text. */

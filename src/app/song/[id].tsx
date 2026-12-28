@@ -1,22 +1,27 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { ChoiceRow } from '@/components/choice-row';
 import { ChordSheet } from '@/components/chord-sheet';
 import { DisplaySheet } from '@/components/display-sheet';
+import { HeaderButton } from '@/components/header-button';
 import { Note } from '@/components/note';
+import { SongWaiting } from '@/components/problem';
 import { Sheet } from '@/components/sheet';
 import { SongView } from '@/components/song-view';
+import { useGrowing } from '@/components/use-growing';
 import { formatKey } from '@/music/chord';
 import { createTransposer, formatTones } from '@/music/transpose';
+import { notSaved } from '@/problem';
 import type { SongViewPrefs } from '@/settings/prefs';
 import { useSettings } from '@/settings/settings-context';
+import { countLines } from '@/song/first-lines';
 import type { Chord } from '@/song/schema';
 import { showSong } from '@/song/shown';
-import { hasTab, shownShift, viewOf, withView, type ViewName } from '@/song/view';
+import { partsOf, shownShift, viewOf, viewsFor, withView, type ViewName } from '@/song/view';
 import { getStorage } from '@/storage/expo-database';
 import { useSong } from '@/storage/use-song';
 import { themed } from '@/theme';
@@ -27,6 +32,8 @@ const KEY_STEPS = [
   { label: '+½', hint: 'Half a tone higher', semitones: 1 },
   { label: '+1', hint: 'A whole tone higher', semitones: 2 },
 ];
+
+const VIEW_NAMES: Record<ViewName, string> = { lyrics: 'Lyrics', chords: 'Chords', diagrams: 'Diagrams', notes: 'Notes' };
 
 type Open = { panel: 'display' } | { panel: 'edit' } | { panel: 'chord'; chord: Chord } | null;
 
@@ -40,19 +47,14 @@ export default function SongScreen() {
   const [open, setOpen] = useState<Open>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  if (state.status !== 'ok') {
-    return (
-      <View style={styles.page}>
-        <Stack.Screen options={{ title: '' }} />
-        {state.status === 'problem' && <Note kind="danger">{state.problem}</Note>}
-      </View>
-    );
-  }
+  const { count, ...growing } = useGrowing(state.status === 'ok' ? countLines(state.song) : 0);
+
+  if (state.status !== 'ok') return <SongWaiting title="" state={state} />;
 
   const { song, view } = state;
   const { transpose, instrument, layers } = view;
   const { capo } = song.meta;
-  const failed = (error: unknown) => setProblem(`Not saved: ${error instanceof Error ? error.message : String(error)}`);
+  const failed = (error: unknown) => setProblem(notSaved(error));
   const changeView = (next: SongViewPrefs) => {
     setState({ ...state, view: next });
     getStorage().then(({ prefs }) => prefs.saveSongView(id, next)).then(() => setProblem(null), failed);
@@ -61,8 +63,9 @@ export default function SongScreen() {
   const shown = createTransposer(song, shownShift(capo, view));
   const heading = [shown.key && `Key ${formatKey(shown.key, naming)}`, (transpose !== 0 || !shown.key) && formatTones(transpose)].filter(Boolean).join(', ');
 
-  /** A song with only tabs has nothing for the three views to choose from. */
-  const hasLines = song.sections.some(({ blocks }) => blocks.some(({ type }) => type === 'lyric')) || !hasTab(song);
+  const parts = partsOf(song);
+  /** A song with only tabs or piano notes has nothing for the views to choose from. */
+  const hasLines = song.sections.some(({ blocks }) => blocks.some(({ type }) => type === 'lyric' || type === 'chart')) || !(parts.tabs || parts.piano);
   const canPractise = showSong(song, view, naming).sections.some(({ lines }) => lines.length > 0);
 
   const edit = () => router.push({ pathname: '/edit/[id]', params: { id } });
@@ -72,11 +75,7 @@ export default function SongScreen() {
       <Stack.Screen
         options={{
           title: heading,
-          headerRight: () => (
-            <Pressable accessibilityRole="button" style={styles.headerButton} onPress={() => setOpen({ panel: 'edit' })}>
-              <Text style={styles.headerLabel}>Edit</Text>
-            </Pressable>
-          ),
+          headerRight: () => <HeaderButton label="Edit" onPress={() => setOpen({ panel: 'edit' })} />,
         }}
       />
       {problem && <Note kind="danger">{problem}</Note>}
@@ -107,23 +106,21 @@ export default function SongScreen() {
           <ChoiceRow<ViewName | 'custom'>
             label="View"
             hideLabel
-            value={viewOf(layers, hasTab(song)) ?? 'custom'}
+            tight
+            value={viewOf(layers, parts) ?? 'custom'}
             onChange={(next) => next !== 'custom' && changeView({ ...view, layers: withView(layers, next) })}
-            options={[
-              { value: 'lyrics', label: 'Lyrics' },
-              { value: 'chords', label: 'Chords' },
-              { value: 'diagrams', label: 'Diagrams' },
-            ]}
+            options={viewsFor(parts).map((value) => ({ value, label: VIEW_NAMES[value] }))}
           />
         )}
         <Button small label="Display" onPress={() => setOpen({ panel: 'display' })} />
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingTop: 12, paddingBottom: 96 + bottom }} keyboardShouldPersistTaps="handled">
+      <ScrollView {...growing} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: 12, paddingBottom: 96 + bottom }} keyboardShouldPersistTaps="handled">
         <SongView
           song={song}
           view={view}
           naming={naming}
+          first={count}
           onChord={(chord) => setOpen({ panel: 'chord', chord })}
           onStart={edit}
         />
@@ -135,7 +132,7 @@ export default function SongScreen() {
         </View>
       )}
 
-      {open?.panel === 'display' && <DisplaySheet view={view} tabs={hasTab(song)} onChange={changeView} onClose={() => setOpen(null)} />}
+      {open?.panel === 'display' && <DisplaySheet view={view} parts={parts} onChange={changeView} onClose={() => setOpen(null)} />}
       {open?.panel === 'chord' && (
         <ChordSheet
           chord={shown.chord(open.chord)}
@@ -182,6 +179,4 @@ const useStyles = themed((c) => ({
   keys: { flexDirection: 'row', gap: 4 },
   // Floats over the song, so it takes no height away in landscape.
   practice: { position: 'absolute' },
-  headerButton: { minHeight: 48, paddingHorizontal: 16, justifyContent: 'center' },
-  headerLabel: { color: c.accentText, fontSize: 16, fontWeight: '600' },
 }));

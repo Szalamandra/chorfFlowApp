@@ -1,16 +1,21 @@
 // Writes the pages of a PDF as HTML. See "PDF" and "Songbook" in PLAN.md.
 // Android prints it without running any script, so everything here has to work with HTML and CSS alone.
+import { drawChartRow, layoutChart, type NamedChart } from '@/music/chart-layout';
 import { formatKey, formatNote, type ChordNaming } from '@/music/chord';
 import { chordNotes } from '@/music/chord-notes';
 import { drawGuitar, drawPiano, pianoKeys } from '@/music/diagrams';
+import { escapeXml as html } from '@/music/escape';
 import { guitarShapes } from '@/music/guitar-shapes';
 import { CHORD_SCALE, layoutLine } from '@/music/layout';
+import { noteName } from '@/music/note-names';
+import { drawPianoRow, isForTwoHands, layoutPiano } from '@/music/piano-layout';
 import { drawTabRow, layoutTab } from '@/music/tab-layout';
 import { stringNames, tuningNote } from '@/music/tunings';
 import type { Instrument, PdfPrefs } from '@/settings/prefs';
 import type { Chord, SongDoc, TabBlock } from '@/song/schema';
-import { shownItems, showSong, songFacts, TABS_IN_OWN_KEY, typedTabSize, type ShownLine, type ShownSection, type ShownSong } from '@/song/shown';
-import { paper, paperGuitar, paperPiano, paperTab } from '@/theme/colors';
+import { shownItems, showSong, songFacts, TABS_IN_OWN_KEY, typedTabSize, type ShownLine, type ShownPiano, type ShownSection, type ShownSong } from '@/song/shown';
+import { partsOf } from '@/song/view';
+import { paper, paperChart, paperGuitar, paperNotes, paperPiano, paperTab } from '@/theme/colors';
 
 import { printedView, type PdfChoice, type PdfView } from './content';
 import { LOGO } from './logo';
@@ -31,18 +36,25 @@ const MARGIN = { top: 42, side: 42, bottom: 50 };
 const COLUMN_GAP = 26;
 /** The size of the fret numbers of a tab, compared with the words. */
 const FRET_SCALE = 0.75;
+/** The size of the chord names in a chart. */
+const CHART_SCALE = 0.95;
+/** The size of the names in piano notes. */
+const NOTE_SCALE = 0.75;
+/** The height that a row of piano notes may take on a page. The rest is for the title and the name of a section. */
+const HIGHEST_ROW = 0.8;
 /** A section with more lines than this may continue on the next page. */
 const KEEP_TOGETHER = 8;
 /** A row of a tab is about as high as this many lines. */
 const TAB_ROW_LINES = 3;
+const CHART_ROW_LINES = 2;
+/** The height of a line with chords, compared with the text size. */
+const LINE_HEIGHT = 2;
 
 export function pageSize({ paper: size, sideways }: Pick<PdfPrefs, 'paper' | 'sideways'>): { width: number; height: number } {
   const [short, long] = SIZES[size];
   return sideways ? { width: long, height: short } : { width: short, height: long };
 }
 
-const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const html = (text: string) => text.replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
 /** Text for the inside of a CSS string. Everything that isn't a letter, a digit or a space is written as its number. */
 const css = (text: string) => text.replace(/[^\p{L}\p{M}\p{N} ]/gu, (c) => `\\${(c.codePointAt(0) ?? 32).toString(16)} `);
 
@@ -73,11 +85,34 @@ function tabRows(tab: TabBlock, { naming, page }: PdfRequest, column: number): P
   return { html: rows.join('\n'), lines: rows.length * TAB_ROW_LINES };
 }
 
+function chartRows(chart: NamedChart, { page }: PdfRequest, column: number): Printed {
+  const rows = layoutChart(chart, column, page.fontSize * CHART_SCALE).map((row) => {
+    const { svg } = drawChartRow(row, paperChart);
+    return `<div class="line tab">${svg.replace('<svg ', `<svg style="width:${row.width.toFixed(1)}pt" `)}</div>`;
+  });
+  return { html: rows.join('\n'), lines: rows.length * CHART_ROW_LINES };
+}
+
+/** Every half tone has a line on paper, so that high and low can be seen. */
+function pianoRows({ piano, accidentals }: ShownPiano, { naming, page }: PdfRequest, column: number): Printed {
+  const maxHeight = (pageSize(page).height - MARGIN.top - MARGIN.bottom) * HIGHEST_ROW;
+  const note = isForTwoHands(piano) ? '<p>Filled notes are for the right hand, outlined notes for the left.</p>' : '';
+  const rows = layoutPiano(piano, { width: column, size: page.fontSize * NOTE_SCALE, pitches: 'all', maxHeight });
+  const pictures = rows.map((row, i) => {
+    const { svg } = drawPianoRow(row, (midi) => noteName(midi, accidentals, naming), paperNotes);
+    return `<div class="piano">${i === 0 ? note : ''}${svg.replace('<svg ', `<svg style="width:${(row.width * row.scale).toFixed(1)}pt" `)}</div>`;
+  });
+  const height = rows.reduce((sum, row) => sum + row.height * row.scale, 0);
+  return { html: pictures.join('\n'), lines: Math.ceil(height / (page.fontSize * LINE_HEIGHT)) };
+}
+
 /** The lines of a section, with the strings of a typed tab together in one block. */
 function sectionLines(lines: ShownSection['lines'], request: PdfRequest, column: number, typedSize: number): Printed {
   const parts = shownItems(lines).map((item): Printed => {
     if (item.kind === 'words') return { html: lyricLine(item.line), lines: 1 };
     if (item.kind === 'tab') return tabRows(item.tab, request, column);
+    if (item.kind === 'chart') return chartRows(item.chart, request, column);
+    if (item.kind === 'piano') return pianoRows(item, request, column);
     return { html: `<pre style="font-size:${typedSize}pt">${item.lines.map(({ text }) => html(text)).join('\n')}</pre>`, lines: item.lines.length };
   });
   return { html: parts.map((part) => part.html).join('\n'), lines: parts.reduce((sum, part) => sum + part.lines, 0) };
@@ -123,7 +158,8 @@ function songPages({ song, view, shown, number }: Prepared, index: number, reque
 <header>${logo ? '<div class="logo"></div>' : ''}<h1>${number === null ? '' : `${number}. `}${html(title)}</h1>
 ${choice.details && artist ? `<p class="artist">${html(artist)}</p>` : ''}
 ${facts.length > 0 ? `<p>${html(facts.join(', '))}</p>` : ''}
-${shown.tabsInOwnKey ? `<p>${TABS_IN_OWN_KEY}</p>` : ''}</header>
+${shown.tabsInOwnKey ? `<p>${TABS_IN_OWN_KEY}</p>` : ''}
+${choice.content === 'full' && choice.piano && song.meta.capo > 0 && partsOf(song).piano ? '<p>The piano notes are written as they sound, without the capo.</p>' : ''}</header>
 ${cards.length > 0 ? `<div class="cards">${cards.join('')}</div>` : ''}
 <div class="columns">${sections.join('\n')}
 ${choice.details && notes.trim() !== '' ? `<section class="notes">${html(notes.trim())}</section>` : ''}</div>
@@ -196,10 +232,13 @@ export function pdfHtml(request: PdfRequest): string {
   .logo { float: right; width: 34pt; height: 34pt; margin-left: 12pt; background: url(${LOGO}) center / contain no-repeat; }
   .columns { columns: ${page.columns}; column-gap: ${COLUMN_GAP}pt; }
   section { margin-bottom: ${page.fontSize * 1.1}pt; }
-  .keep, .line, pre, .card, li { break-inside: avoid; }
+  .keep, .line, .piano, pre, .card, li { break-inside: avoid; }
   /* A page never has the first or the last line of a section alone. */
   section > :nth-child(1 of .line) { break-after: avoid; }
   section > :nth-last-child(1 of .line) { break-before: avoid; }
+  /* A row of piano notes can be almost as high as the page. Next to one, a line may stand alone, so that the row stays whole. */
+  section > .line:has(+ .piano) { break-after: auto; }
+  section > .piano + .line { break-before: auto; }
   .line { white-space: pre-wrap; line-height: ${pixels(page.fontSize * 1.35)}; margin-bottom: ${page.fontSize * 0.25}pt; }
   .word { display: inline-flex; flex-wrap: wrap; align-items: flex-end; vertical-align: bottom; max-width: 100%; }
   .segment { display: flex; flex-direction: column; max-width: 100%; }
@@ -211,8 +250,9 @@ export function pdfHtml(request: PdfRequest): string {
   .lyric u { flex: 1; align-self: stretch; position: relative; overflow: hidden; }
   .lyric u::before { content: ''; position: absolute; top: 50%; left: 1.5pt; right: 1.5pt; border-top: 0.8pt solid ${paper.textSecondary}; }
   .tab { white-space: normal; line-height: 1.2; margin-bottom: ${page.fontSize * 0.6}pt; }
-  .tab svg { display: block; }
-  .tab p { margin: 0 0 3pt; }
+  .piano { margin-bottom: ${page.fontSize * 0.8}pt; }
+  .tab svg, .piano svg { display: block; }
+  .tab p, .piano p { margin: 0 0 3pt; }
   pre { font-family: monospace; line-height: 1.25; margin: 0 0 ${page.fontSize * 0.5}pt; white-space: pre; }
   .notes { white-space: pre-wrap; font-size: 10pt; color: ${paper.textSecondary}; border-top: 0.6pt solid ${paper.border}; padding-top: 6pt; }
   .cards { display: flex; flex-wrap: wrap; gap: 8pt 10pt; margin-bottom: 14pt; }

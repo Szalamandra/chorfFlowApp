@@ -1,13 +1,15 @@
 // The song that is open in the editor, its history, and saving. See "Open song" in PLAN.md.
 import { createStore } from 'zustand/vanilla';
 
+import { notSaved } from '@/problem';
+
 import { change, redo, startHistory, undo, type History } from './history';
 import type { SongDoc } from './schema';
 
 const PAUSE = 500;
 const LONGEST_WAIT = 2000;
 
-export type OpenSongState = { history: History<SongDoc> | null; problem: string | null };
+type OpenSongState = { history: History<SongDoc> | null; problem: string | null };
 
 export function createOpenSong(save: (song: SongDoc) => Promise<unknown>) {
   const store = createStore<OpenSongState>(() => ({ history: null, problem: null }));
@@ -36,7 +38,7 @@ export function createOpenSong(save: (song: SongDoc) => Promise<unknown>) {
       store.setState({ problem: null });
     } catch (error) {
       if (saved === song) saved = before;
-      store.setState({ problem: `Not saved: ${error instanceof Error ? error.message : String(error)}` });
+      store.setState({ problem: notSaved(error) });
     }
   };
 

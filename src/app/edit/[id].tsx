@@ -1,67 +1,81 @@
 import { randomUUID } from 'expo-crypto';
-import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { memo, useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
 
 import { Button } from '@/components/button';
+import { ChartRows } from '@/components/chart-rows';
 import { Chip } from '@/components/chip';
 import { ChoiceRow } from '@/components/choice-row';
 import { ArrangeBar } from '@/components/editor/arrange-bar';
+import { blockPage, idsFrom } from '@/components/editor/blocks';
+import { chordName } from '@/components/editor/chord-choice';
 import { ChordPicker } from '@/components/editor/chord-picker';
 import { EditorHeader } from '@/components/editor/editor-header';
-import { EditorLine, type ChordStyle } from '@/components/editor/editor-line';
+import { EditorLine, FONT_SIZE, type ChordStyle } from '@/components/editor/editor-line';
 import { PasteSheet } from '@/components/editor/paste-sheet';
 import { TypingBar } from '@/components/editor/typing-bar';
 import { Note } from '@/components/note';
 import { readPasted, type Pasted } from '@/components/pasted-text';
+import { PianoRows } from '@/components/piano-rows';
+import { SongWaiting } from '@/components/problem';
 import type { Place } from '@/components/song-line';
 import { TabRows } from '@/components/tab-rows';
+import { useGrowing } from '@/components/use-growing';
 import { formatKey } from '@/music/chord';
 import { splitLetters } from '@/music/graphemes';
-import { chooseAccidentals, formatTones, storeChord, transposeKey } from '@/music/transpose';
+import { chooseAccidentals, formatTones, movePiano, pianoAccidentals, storeChord, transposeKey } from '@/music/transpose';
+import { notSaved } from '@/problem';
 import { useSettings } from '@/settings/settings-context';
+import { chordsOf, mostUsed } from '@/song/chords-of';
 import { copyChords } from '@/song/copy-chords';
 import * as edit from '@/song/edit';
+import type { BarBlock } from '@/song/edit-bars';
+import { addChart } from '@/song/edit-chart';
+import { addPiano } from '@/song/edit-piano';
 import { addTab } from '@/song/edit-tab';
-import type { Chord, LyricLine, SongDoc } from '@/song/schema';
+import { countLines, firstLines, lineNumber } from '@/song/first-lines';
+import type { ChartBlock, Chord, LyricLine, PianoBlock, SongDoc } from '@/song/schema';
 import { sectionNames } from '@/song/section-names';
+import { nameChart } from '@/song/shown';
 import { joinToAbove, typeInLine, type Typing } from '@/song/typing';
 import { shownShift } from '@/song/view';
-import { openSong } from '@/storage/editor';
+import { openSong, showInstrument } from '@/storage/editor';
 import { useOpenSong } from '@/storage/use-open-song';
 import { themed } from '@/theme';
-
-const FONT_SIZE = 20;
+import { useTextScale } from '@/theme/text-scale';
 
 type Mode = 'words' | 'chords' | 'arrange';
 type Picking = { lineId: string; chordId: string | null; at: number };
 
 export default function EditScreen() {
-  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state, song } = useOpenSong(id);
   const focused = useIsFocused();
-  if (song && state.status === 'ok') return <Editor song={song} shift={shownShift(song.meta.capo, state.view)} focused={focused} />;
-  return (
-    <View style={styles.page}>
-      <Stack.Screen options={{ title: 'Edit' }} />
-      {state.status === 'problem' && <Note kind="danger">{state.problem}</Note>}
-    </View>
-  );
+  if (song && state.status === 'ok') return <Editor song={song} shift={shownShift(song.meta.capo, state.view)} transpose={state.view.transpose} focused={focused} />;
+  return <SongWaiting title="Edit" state={state} />;
 }
 
-type EditorProps = { song: SongDoc; shift: number; focused: boolean };
+type EditorProps = {
+  song: SongDoc;
+  /** For the chords. */
+  shift: number;
+  /** For the piano notes, which the capo doesn't move. */
+  transpose: number;
+  focused: boolean;
+};
 
-/** While the tab editor is on top of this page, it waits with drawing the changes. */
+/** While the editor of a tab, of piano notes or of a chart is on top of this page, it waits with drawing the changes. */
 const Editor = memo(EditorPage, (_, { focused }) => !focused);
 
-function EditorPage({ song, shift }: EditorProps) {
+function EditorPage({ song, shift, transpose }: EditorProps) {
   const styles = useStyles();
   const router = useRouter();
   const headerHeight = useHeaderHeight();
+  const fontSize = FONT_SIZE * useTextScale();
   const { bottom, left, right } = useSafeAreaInsets();
   const { chordNaming: naming } = useSettings().settings;
   const problem = useStore(openSong.store, (state) => state.problem);
@@ -77,10 +91,10 @@ function EditorPage({ song, shift }: EditorProps) {
   const [message, setMessage] = useState<string | null>(null);
   const chosen = mode === 'words' ? (typing?.id ?? null) : mode === 'arrange' ? arranging : null;
   const { keepVisible, scrollProps, lineRef } = useKeepVisible(chosen, song);
+  const { count, ...growing } = useGrowing(countLines(song), chosen ? lineNumber(song, chosen) : 0);
 
-  const allChords = song.sections.flatMap(({ blocks }) => blocks.flatMap((block) => (block.type === 'lyric' ? block.chords.map(({ chord }) => chord) : [])));
   const screenKey = song.meta.key ? formatKey(transposeKey(song.meta.key, shift), naming) : null;
-  const chordStyle: ChordStyle = { shift, accidentals: chooseAccidentals(song.meta.key, shift, allChords), naming };
+  const chordStyle: ChordStyle = { shift, accidentals: chooseAccidentals(song.meta.key, shift, chordsOf(song)), naming };
 
   // Undo can take away the line or the chord that was being edited.
   const typedLine = edit.findLine(song, typing?.id ?? null);
@@ -118,20 +132,16 @@ function EditorPage({ song, shift }: EditorProps) {
     openSong.change((current) => edit.addSections(current, [{ id: sectionId, label: '', blocks: [{ type: 'lyric', id: lineId, text: '', chords: [] }] }]));
     setTyping({ id: lineId, cursor: 0 });
   };
-  const openTab = (tabId: string) => router.push({ pathname: '/tab/[id]', params: { id: song.id, tab: tabId } });
-  /** Puts a tab below the chosen line, or into a new section at the end. */
-  const newTab = (below: string | null) => {
-    const tabId = randomUUID();
-    let first = true;
-    openSong.change((current) =>
-      addTab(current, below, () => {
-        if (!first) return randomUUID();
-        first = false;
-        return tabId;
-      }),
-    );
+  const openBlock = (type: BarBlock['type'], blockId: string) => router.push(blockPage(song.id, type, blockId));
+  /** Puts a tab, piano notes or a chart below the chosen line, or into a new section at the end. */
+  const newBlock = (type: BarBlock['type'], below: string | null) => {
+    const blockId = randomUUID();
+    const add = { tab: addTab, piano: addPiano, chart: addChart }[type];
+    openSong.change((current) => add(current, below, idsFrom(blockId)));
     setTyping(null);
-    openTab(tabId);
+    // A chart is for both instruments.
+    if (type !== 'chart') showInstrument(song.id, type === 'tab' ? 'guitar' : 'piano').catch((error: unknown) => setMessage(notSaved(error)));
+    openBlock(type, blockId);
   };
   const nameSection = (sectionId: string, name: string) => {
     openSong.change((current) => edit.renameSection(current, sectionId, name));
@@ -223,11 +233,21 @@ function EditorPage({ song, shift }: EditorProps) {
       <ScrollView
         {...scrollProps}
         style={styles.scroll}
-        onContentSizeChange={(contentWidth) => setWidth(contentWidth)}
+        onContentSizeChange={(contentWidth, contentHeight) => {
+          setWidth(contentWidth);
+          growing.onContentSizeChange(contentWidth, contentHeight);
+        }}
+        onScroll={(event) => {
+          scrollProps.onScroll(event);
+          growing.onScroll(event);
+        }}
         contentContainerStyle={{ gap: 24, paddingTop: 8, paddingBottom: 48 + bottom, paddingLeft: 16 + left, paddingRight: 16 + right }}
         keyboardShouldPersistTaps="handled"
-        onLayout={keepVisible}>
-        {song.sections.map((section) => (
+        onLayout={(event) => {
+          keepVisible();
+          growing.onLayout(event);
+        }}>
+        {firstLines(song.sections, 'blocks', count).map((section) => (
           <View key={section.id} style={styles.section}>
             {mode !== 'chords' ? (
               <Pressable
@@ -257,19 +277,21 @@ function EditorPage({ song, shift }: EditorProps) {
                     onPlace={onPlace}
                   />
                 );
-              if (block.type === 'tab')
-                return (
-                  <Pressable
-                    key={block.id}
-                    ref={chosen === block.id ? lineRef : undefined}
-                    accessibilityRole="button"
-                    accessibilityLabel={mode === 'arrange' ? 'Guitar tab' : 'Edit this guitar tab'}
-                    style={[styles.tab, marked && styles.chosen]}
-                    onPress={() => (mode === 'arrange' ? setArranging(block.id) : openTab(block.id))}>
-                    <TabRows tab={block} naming={naming} width={width - 32 - left - right} fontSize={FONT_SIZE} />
-                  </Pressable>
-                );
-              return null;
+              const kind = { tab: 'guitar tab', piano: 'piano notes', chart: 'chord chart' }[block.type];
+              const drawn = { naming, width: width - 32 - left - right, fontSize };
+              return (
+                <Pressable
+                  key={block.id}
+                  ref={chosen === block.id ? lineRef : undefined}
+                  accessibilityRole="button"
+                  accessibilityLabel={mode === 'arrange' ? `Choose ${kind}` : `Edit ${kind}`}
+                  style={[styles.bars, marked && styles.chosen]}
+                  onPress={() => (mode === 'arrange' ? setArranging(block.id) : openBlock(block.type, block.id))}>
+                  {block.type === 'tab' && <TabRows tab={block} {...drawn} />}
+                  {block.type === 'piano' && <PianoPart song={song} stored={block} transpose={transpose} {...drawn} />}
+                  {block.type === 'chart' && <ChartPart stored={block} {...chordStyle} {...drawn} />}
+                </Pressable>
+              );
             })}
             {mode === 'words' && section.blocks.length === 0 && <Button label="Add a line" onPress={() => addLine(section.id)} />}
           </View>
@@ -277,7 +299,9 @@ function EditorPage({ song, shift }: EditorProps) {
         {mode === 'words' && (
           <View style={styles.add}>
             <Button label={song.sections.length === 0 ? 'Start writing' : 'Add section'} onPress={addSection} />
-            <Button label="Add guitar tab" onPress={() => newTab(null)} />
+            <Button label="Add chord chart" onPress={() => newBlock('chart', null)} />
+            <Button label="Add guitar tab" onPress={() => newBlock('tab', null)} />
+            <Button label="Add piano notes" onPress={() => newBlock('piano', null)} />
             <Button label="Paste lyrics and chords" onPress={() => setPasting(true)} />
           </View>
         )}
@@ -304,9 +328,12 @@ function EditorPage({ song, shift }: EditorProps) {
             {typedLine?.text.trim() === '' && typedLine.chords.length === 0 && (
               <Button small label="Delete this empty line" onPress={() => deleteTypedLine(typedLine.id)} />
             )}
-            <View style={styles.names}>
-              <Button small label={typedLine ? 'Guitar tab below this line' : 'Guitar tab in this section'} onPress={() => newTab(typing.id)} />
-            </View>
+            <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.names}>
+              <Text style={styles.where}>{typedLine ? 'Below this line:' : 'In this section:'}</Text>
+              <Button small label="Chord chart" hint="Add a chord chart here" onPress={() => newBlock('chart', typing.id)} />
+              <Button small label="Guitar tab" hint="Add a guitar tab here" onPress={() => newBlock('tab', typing.id)} />
+              <Button small label="Piano notes" hint="Add piano notes here" onPress={() => newBlock('piano', typing.id)} />
+            </ScrollView>
             {typedSection && (
               <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.names}>
                 {sectionNames(song, typedSection.id).map((name) => (
@@ -345,7 +372,7 @@ function EditorPage({ song, shift }: EditorProps) {
           line={pickedLine}
           chordId={pickedChord?.id ?? null}
           at={pickedChord?.at ?? picking.at}
-          used={mostUsed(allChords)}
+          used={mostUsed(song)}
           onChoose={choose}
           onMove={(at) => (pickedChord ? openSong.change((current) => edit.moveChord(current, pickedChord.id, at)) : setPicking({ ...picking, at }))}
           onStep={step}
@@ -361,14 +388,20 @@ function EditorPage({ song, shift }: EditorProps) {
   );
 }
 
-/** The chords of a song, each once, the most used first. */
-function mostUsed(chords: readonly Chord[]): Chord[] {
-  const counts = new Map<string, { chord: Chord; count: number }>();
-  for (const chord of chords) {
-    const key = JSON.stringify(chord);
-    counts.set(key, { chord, count: (counts.get(key)?.count ?? 0) + 1 });
-  }
-  return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 16).map(({ chord }) => chord);
+type PianoPartProps = Omit<ComponentProps<typeof PianoRows>, 'piano' | 'accidentals'> & { song: SongDoc; stored: PianoBlock; transpose: number };
+
+/** Piano notes in the key on the screen. */
+function PianoPart({ song, stored, transpose, ...drawn }: PianoPartProps) {
+  const piano = useMemo(() => movePiano(stored, transpose), [stored, transpose]);
+  return <PianoRows piano={piano} accidentals={pianoAccidentals(song, transpose)} {...drawn} />;
+}
+
+type ChartPartProps = Omit<ComponentProps<typeof ChartRows>, 'chart'> & { stored: ChartBlock } & ChordStyle;
+
+/** A chart with its chords as they are named on the screen. */
+function ChartPart({ stored, shift, accidentals, naming, ...drawn }: ChartPartProps) {
+  const chart = useMemo(() => nameChart(stored, (chord) => chordName(chord, { shift, accidentals, naming })), [stored, shift, accidentals, naming]);
+  return <ChartRows chart={chart} {...drawn} />;
 }
 
 /** Scrolls to the chosen line when it is hidden, also when the keyboard takes away half of the page. */
@@ -416,6 +449,7 @@ const useStyles = themed((c) => ({
   unnamed: { fontWeight: '400', fontStyle: 'italic' },
   chosen: { backgroundColor: c.surfaceRaised },
   add: { gap: 8 },
-  names: { flexDirection: 'row', gap: 6 },
-  tab: { borderRadius: 8, marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 6 },
+  names: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  where: { color: c.textSecondary, fontSize: 14 },
+  bars: { borderRadius: 8, marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 6 },
 }));

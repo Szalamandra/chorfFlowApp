@@ -1,3 +1,5 @@
+import { messageOf } from '@/problem';
+
 import { SCHEMA_VERSION, songSchema, type SongDoc } from './schema';
 
 export type ReadResult =
@@ -12,6 +14,8 @@ type Upgrade = (song: Record<string, unknown>) => Record<string, unknown>;
 const UPGRADES: Record<number, Upgrade> = {
   // Version 2 allows marks between the notes of a tab. Older songs have none.
   1: (song) => song,
+  // Version 3 allows chord charts. Older songs have none.
+  2: (song) => song,
 };
 
 /** Brings a stored song up to a version, without checking the result. */
@@ -43,6 +47,6 @@ export function readSong(data: unknown): ReadResult {
     const issue = result.error.issues[0];
     return { status: 'invalid', problem: `${issue?.path.join('.') || 'song'}: ${issue?.message}` };
   } catch (error) {
-    return { status: 'invalid', problem: error instanceof Error ? error.message : String(error) };
+    return { status: 'invalid', problem: messageOf(error) };
   }
 }

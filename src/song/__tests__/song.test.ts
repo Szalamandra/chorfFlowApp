@@ -1,5 +1,5 @@
 import { instrumentalSample, lineFromMarkup, lyricsSample } from '../samples';
-import { songSchema, ticksPerMeasure, type SongDoc } from '../schema';
+import { SCHEMA_VERSION, songSchema, ticksPerMeasure, type SongDoc } from '../schema';
 import { readSong, upgradeSong } from '../upgrade';
 
 const copy = () => structuredClone(lyricsSample) as SongDoc;
@@ -57,14 +57,14 @@ describe('song schema', () => {
 describe('reading a stored song', () => {
   test('reports problems instead of throwing', () => {
     expect(readSong(lyricsSample)).toEqual({ status: 'ok', song: lyricsSample });
-    expect(readSong({ ...lyricsSample, schemaVersion: 3 })).toEqual({ status: 'newer', version: 3 });
+    expect(readSong({ ...lyricsSample, schemaVersion: SCHEMA_VERSION + 1 })).toEqual({ status: 'newer', version: SCHEMA_VERSION + 1 });
     for (const bad of [null, 'text', [], {}, { schemaVersion: 0 }, { schemaVersion: 1 }]) expect(readSong(bad).status).toBe('invalid');
   });
 
-  test('a song of version 1 is read unchanged, apart from its version', () => {
+  test.each([1, 2])('a song of version %i is read unchanged, apart from its version', (version) => {
     for (const sample of [lyricsSample, instrumentalSample]) {
-      const stored = JSON.stringify({ ...sample, schemaVersion: 1 });
-      expect(readSong(JSON.parse(stored))).toEqual({ status: 'ok', song: { ...sample, schemaVersion: 2 } });
+      const stored = JSON.stringify({ ...sample, schemaVersion: version });
+      expect(readSong(JSON.parse(stored))).toEqual({ status: 'ok', song: { ...sample, schemaVersion: SCHEMA_VERSION } });
     }
   });
 

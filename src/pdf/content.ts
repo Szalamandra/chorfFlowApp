@@ -1,43 +1,74 @@
 // What a PDF shows. See "PDF" and "Songbook" in PLAN.md.
 import { splitLetters } from '@/music/graphemes';
-import type { PdfPrefs, SongbookPrefs, SongViewPrefs } from '@/settings/prefs';
+import type { Instrument, PdfPrefs, SongbookPrefs, SongViewPrefs } from '@/settings/prefs';
+import type { SongParts } from '@/song/shown';
+import type { Parts } from '@/song/view';
 
-export type PdfContent = 'screen' | 'lyrics' | 'chords' | 'guitar' | 'tab' | 'piano';
+export type PdfContent = 'screen' | 'lyrics' | 'chords' | 'guitar' | 'tab' | 'piano' | 'notes' | 'full';
 export type PdfChoice = {
   content: PdfContent;
   details: boolean;
   labels: boolean;
   tabs: boolean;
+  piano: boolean;
   diagrams: 'off' | PdfPrefs['diagramsAt'];
 };
 export type PdfView = Pick<SongViewPrefs, 'layers' | 'transpose' | 'instrument'>;
 
 /** The choice a PDF starts with: like the song page, or for a songbook with details and labels, but without diagrams. */
 export function firstChoice(view: PdfView | null, diagramsAt: PdfPrefs['diagramsAt']): PdfChoice {
-  if (!view) return { content: 'screen', details: true, labels: true, tabs: true, diagrams: 'off' };
-  const { details, labels, tabs, diagrams } = view.layers;
-  return { content: 'screen', details, labels, tabs, diagrams: diagrams ? diagramsAt : 'off' };
+  if (!view) return { content: 'screen', details: true, labels: true, tabs: true, piano: true, diagrams: 'off' };
+  const { details, labels, tabs, piano, diagrams } = view.layers;
+  return { content: 'screen', details, labels, tabs, piano, diagrams: diagrams ? diagramsAt : 'off' };
 }
 
-/** Changes the content, and with it the tabs and the diagrams. */
+/** Changes the content, and with it the tabs, the piano notes and the diagrams. */
 export function withContent(choice: PdfChoice, content: PdfContent, view: PdfView | null, diagramsAt: PdfPrefs['diagramsAt']): PdfChoice {
   const on = content === 'screen' ? (view?.layers.diagrams ?? false) : content === 'guitar' || content === 'piano';
-  const tabs = content === 'screen' ? (view?.layers.tabs ?? true) : content !== 'lyrics' && content !== 'piano';
-  return { ...choice, content, tabs, diagrams: on ? diagramsAt : 'off' };
+  const { tabs, piano } = content === 'screen' && view ? view.layers : { tabs: content !== 'lyrics', piano: content !== 'lyrics' };
+  return { ...choice, content, tabs, piano, diagrams: on ? diagramsAt : 'off' };
+}
+
+/** The instrument that a content is for. The others follow the song. */
+const INSTRUMENTS: Partial<Record<PdfContent, Instrument>> = { guitar: 'guitar', tab: 'guitar', piano: 'piano', notes: 'piano', full: 'guitar' };
+
+/** The contents to choose from for what a song has, or for a songbook without a view. */
+export function contentsFor({ tabs, piano, onlyCharts }: Parts, view: PdfView | null): PdfContent[] {
+  const single = view !== null;
+  return [
+    'screen',
+    ...(single && onlyCharts ? [] : (['lyrics'] as const)),
+    'chords',
+    'guitar',
+    ...(single && tabs ? (['tab'] as const) : []),
+    'piano',
+    ...(single && piano ? (['notes'] as const) : []),
+    ...(single && tabs && piano ? (['full'] as const) : []),
+  ];
+}
+
+/** Which switches for notes change something. A PDF with nothing else has none, because it would be empty. */
+export function switchesFor({ tabs, piano }: Parts, content: PdfContent, view: PdfView | null): Parts {
+  if (content === 'tab' || content === 'notes') return { tabs: false, piano: false };
+  const only = content === 'full' ? undefined : (INSTRUMENTS[content] ?? view?.instrument);
+  return { tabs: tabs && only !== 'piano', piano: piano && only !== 'guitar' };
 }
 
 /** The view settings that a song is printed with. */
-export function printedView({ layers, transpose, instrument }: PdfView, { content, details, labels, tabs, diagrams }: PdfChoice): PdfView {
+export function printedView({ layers, transpose, instrument }: PdfView, { content, details, labels, tabs, piano, diagrams }: PdfChoice): PdfView & SongParts {
+  const words = content !== 'tab' && content !== 'notes';
   return {
     transpose,
-    instrument: content === 'tab' ? 'guitar' : content === 'guitar' || content === 'piano' ? content : instrument,
+    instrument: INSTRUMENTS[content] ?? instrument,
+    ...(content === 'full' ? { everyPart: true } : {}),
     layers: {
       details,
       labels,
       tabs,
+      piano,
       diagrams: diagrams !== 'off',
-      lyrics: content === 'screen' ? layers.lyrics : content !== 'tab',
-      chords: content === 'screen' ? layers.chords : content !== 'lyrics' && content !== 'tab',
+      lyrics: content === 'screen' ? layers.lyrics : words,
+      chords: content === 'screen' ? layers.chords : words && content !== 'lyrics',
     },
   };
 }

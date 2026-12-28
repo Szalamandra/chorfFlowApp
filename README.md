@@ -1,6 +1,6 @@
 # ChordFlow
 
-A private, offline Android app for song sheets: lyrics with chords, guitar tabs, piano notes, practice and PDF export.
+A private, offline Android app for song sheets: lyrics with chords, guitar tabs, piano notes, chord charts, practice and PDF export.
 
 [PLAN.md](PLAN.md) says what is being built and in which order. [CLAUDE.md](CLAUDE.md) has the working rules.
 
@@ -26,7 +26,24 @@ npm install
 
 APKs are saved in `dist/`.
 
+**Don't share or publish an APK that you built with the `library` folder.** The songs of that folder are built into the app, with their full words. Without the folder, the app is built without them.
+
 The browser preview is for following progress. Its songs are saved in that browser only, and the database can be open in one tab at a time. It prints with the browser's own print window. It can't show Android's print screen, sharing, or how the touch grid feels under a thumb, so each phase is still checked on a phone.
+
+## On your phone
+
+1. Before an update, export a backup: Settings → Back up and restore → Export backup. Keep the file outside the phone.
+2. Copy `dist/chordflow-<version>-arm64-v8a.apk` to the phone and open it there. Android asks once whether this source may install apps.
+3. Your songs stay when a newer version is installed over an older one. Uninstalling deletes them.
+4. On the first start, the empty library offers to add the songs of your `library` folder.
+
+What to try there, because only a hand and a music stand can tell:
+
+- Does your thumb hit the right place on the tab grid, and the right piano key?
+- Can you reach the buttons at the bottom with one hand?
+- Can you read the practice text from the music stand, and does the screen stay on to the end of the song?
+- Tap along with a song that you play on another device. Does practice then keep up with it, and is the jump back to a repeated chorus easy to follow?
+- Does everything still fit with the font size that you use on the phone?
 
 ## How the APK build works
 

@@ -29,6 +29,10 @@ export const appPrefsSchema = z.object({
   songbook: songbookSchema.catch(songbookSchema.parse({})),
   /** When a backup was last handed to the share sheet. */
   lastExportAt: z.iso.datetime().nullable().catch(null),
+  /** What lights up in practice mode, besides the line at the reading guide. */
+  lights: z.enum(['lines', 'bars', 'chords']).catch('bars'),
+  /** Whether practice goes back for repeats, for songs without a choice of their own. */
+  repeats: z.boolean().catch(true),
 });
 
 /** The parts of a song that can be shown or hidden. */
@@ -38,13 +42,30 @@ const layersSchema = z.object({
   lyrics: z.boolean().catch(true),
   chords: z.boolean().catch(true),
   tabs: z.boolean().catch(true),
+  piano: z.boolean().catch(true),
   diagrams: z.boolean().catch(false),
 });
+
+/** What came out of tapping along with a song. See "Practice: tapping along" in PLAN.md. */
+const timingSchema = z
+  .object({
+    taps: z.array(z.object({ at: z.number().min(0), line: z.string().optional(), chord: z.string().optional() })),
+    end: z.number(),
+    skipped: z.array(z.string()).catch([]),
+  })
+  .refine(({ taps, end }) => taps.some(({ line }) => line !== undefined) && [...taps.map(({ at }) => at), end].every((at, i, all) => at >= (all[i - 1] ?? 0)));
 
 const practiceSchema = z.object({
   fontSize: z.number().min(12).max(60).catch(26),
   /** How long the song takes to scroll through, or null while the app estimates it. */
   seconds: z.number().int().min(MIN_SECONDS).max(MAX_SECONDS).nullable().catch(null),
+  timing: timingSchema.nullable().catch(null),
+  /** The tapped times are used. Otherwise the song scrolls evenly, and keeps them. */
+  follow: z.boolean().catch(true),
+  /** How much longer the song takes than it was tapped. Above 1 is slower. */
+  pace: z.number().min(0.01).max(100).catch(1),
+  /** Whether the text goes back for repeats, or null for the choice in the settings. */
+  repeats: z.boolean().nullable().catch(null),
 });
 
 export const songViewPrefsSchema = z.object({
@@ -60,6 +81,7 @@ export type PdfPrefs = AppPrefs['pdf'];
 export type SongbookPrefs = AppPrefs['songbook'];
 export type SongViewPrefs = z.infer<typeof songViewPrefsSchema>;
 export type Layers = SongViewPrefs['layers'];
+export type PracticePrefs = SongViewPrefs['practice'];
 export type Instrument = SongViewPrefs['instrument'];
 
 export const DEFAULT_PREFS: AppPrefs = appPrefsSchema.parse({});

@@ -4,6 +4,7 @@ import { ticksPerMeasure, TICKS_PER_QUARTER, type TabBlock } from '@/song/schema
 
 import { line, svg, type Drawing } from './diagrams';
 import { tabMarks, type TabMark } from './tab-marks';
+import { wrapBars } from './wrap-bars';
 
 type Bar = {
   id: string;
@@ -82,24 +83,8 @@ export function layoutTab(tab: TabBlock, width: number, size: number): TabRow[] 
   const marks = tabMarks(tab);
   const length = ticksPerMeasure(tab.timeSignature);
   const room = Math.max(1, width / size - NAMES);
-  const groups: Measured[][] = [];
-  let used = Infinity;
-  tab.measures.forEach((bar, i) => {
-    const measured = measure(bar, i + 1, tab, marks);
-    if (used + measured.width > room) {
-      groups.push([]);
-      used = 0;
-    }
-    groups.at(-1)?.push(measured);
-    used += measured.width;
-  });
-
-  let above = 1;
-  return groups.map((group, row): TabRow => {
-    const natural = group.reduce((sum, bar) => sum + bar.width, 0);
-    const full = Math.max(1, room / natural);
-    const stretch = row === groups.length - 1 ? Math.min(above, full) : full;
-    above = stretch;
+  const measured = tab.measures.map((bar, i) => measure(bar, i + 1, tab, marks));
+  return wrapBars(measured, room).map(({ bars: group, stretch }): TabRow => {
     let x = NAMES;
     const bars = group.map(({ measure: { id, notes }, number, before, width: least }): Bar => {
       const left = x;
@@ -137,7 +122,7 @@ export function layoutTab(tab: TabBlock, width: number, size: number): TabRow[] 
   });
 }
 
-export type TabColors = {
+type TabColors = {
   /** The fret numbers. */
   number: string;
   /** The strings and bar lines. */

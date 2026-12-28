@@ -3,9 +3,10 @@ import { durationName, stepDuration, stepStarts, stepTicks, tappedTick } from '@
 import { tabMarks } from '@/music/tab-marks';
 import { barSeconds, estimateLength } from '@/practice/length';
 import {
-  addBar, addTab, canLink, clearBar, copyBar, deleteBar, deleteNote, findNote, findTab, newTab, noteAt, putNote,
+  addTab, canLink, deleteNote, findNote, findTab, newTab, noteAt, putNote,
   setTuning, stepNote, toggleLink,
 } from '@/song/edit-tab';
+import { addBar, clearBar, copyBar, deleteBar } from '@/song/edit-bars';
 import { change, redo, startHistory, undo } from '@/song/history';
 import { lineFromMarkup, lyricsSample } from '@/song/samples';
 import { songSchema, ticksPerMeasure, type SongDoc, type TabBlock, type TimeSignature } from '@/song/schema';
@@ -534,7 +535,8 @@ describe('edits and the rest of the song', () => {
       [`deleteNote on ${tab}`, (s) => deleteNote(s, tab, 'a')],
       [`stepNote on ${tab}`, (s) => stepNote(s, tab, 'a', 8, 1)],
       [`toggleLink on ${tab}`, (s) => toggleLink(s, tab, 'b', 'slur')],
-      [`addBar on ${tab}`, (s) => addBar(s, tab, null, ids())],
+      // Piano notes have bars too, so P is only unknown to the functions for tabs.
+      ...(tab === 'P' ? [] : [[`addBar on ${tab}`, (s) => addBar(s, tab, null, ids())] as [string, (s: SongDoc) => SongDoc]]),
       [`copyBar on ${tab}`, (s) => copyBar(s, tab, 'T-m1', ids())],
       [`clearBar on ${tab}`, (s) => clearBar(s, tab, 'T-m1')],
       [`deleteBar on ${tab}`, (s) => deleteBar(s, tab, 'T-m1')],
@@ -623,7 +625,7 @@ function allIds(song: SongDoc): Set<string> {
     found.add(section.id);
     for (const block of section.blocks) {
       found.add(block.id);
-      if (block.type === 'lyric') continue;
+      if (block.type === 'lyric' || block.type === 'chart') continue;
       for (const m of block.measures) [m, ...m.notes].forEach((x) => found.add(x.id));
     }
   }
