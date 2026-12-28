@@ -96,6 +96,18 @@ const shortNames = 'android.defaultConfig.externalNativeBuild.cmake.arguments "-
 const gradle = readFileSync(gradleFile, 'utf8');
 if (!gradle.includes(shortNames)) writeFileSync(gradleFile, `${gradle}\n${shortNames}\n`);
 
+// The sound package has such names too, and builds them by itself.
+const rootFile = join(copy, 'android', 'build.gradle');
+const shortSound = `subprojects {
+  if (name == 'react-native-audio-api') {
+    plugins.withId('com.android.library') {
+      androidComponents.finalizeDsl { it.defaultConfig.externalNativeBuild.cmake.arguments.add('-DCMAKE_OBJECT_PATH_MAX=240') }
+    }
+  }
+}`;
+const root = readFileSync(rootFile, 'utf8');
+if (!root.includes(shortSound)) writeFileSync(rootFile, `${root}\n${shortSound}\n`);
+
 console.log(`Building the release APK for ${architecture}`);
 run(
   '.\\gradlew.bat',

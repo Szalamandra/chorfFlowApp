@@ -61,7 +61,7 @@ const portFile = join(profile, 'DevToolsActivePort');
 rmSync(portFile, { force: true });
 const child = spawn(
   browser,
-  ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
+  ['--headless=new', '--mute-audio', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
   { stdio: 'ignore' },
 );
 

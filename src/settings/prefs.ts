@@ -19,6 +19,17 @@ const songbookSchema = z.object({
   songs: z.array(z.string()).catch([]),
 });
 
+const metronomeSchema = z
+  .object({
+    sound: z.boolean().catch(true),
+    light: z.boolean().catch(true),
+    /** The speed of the metronome's own page. Songs have theirs in their details. */
+    bpm: z.number().min(20).max(400).catch(100),
+    timeSignature: z.enum(['2/4', '3/4', '4/4', '6/8']).catch('4/4'),
+  })
+  // Without both, there would be nothing left of it.
+  .transform((metronome) => (metronome.sound || metronome.light ? metronome : { ...metronome, sound: true }));
+
 // Each setting falls back to its default on its own, so one damaged value can't reset the others.
 export const appPrefsSchema = z.object({
   chordNaming: z.enum(['english', 'hungarian']).catch('english'),
@@ -33,6 +44,7 @@ export const appPrefsSchema = z.object({
   lights: z.enum(['lines', 'bars', 'chords']).catch('bars'),
   /** Whether practice goes back for repeats, for songs without a choice of their own. */
   repeats: z.boolean().catch(true),
+  metronome: metronomeSchema.catch(metronomeSchema.parse({})),
 });
 
 /** The parts of a song that can be shown or hidden. */
@@ -66,6 +78,8 @@ const practiceSchema = z.object({
   pace: z.number().min(0.01).max(100).catch(1),
   /** Whether the text goes back for repeats, or null for the choice in the settings. */
   repeats: z.boolean().nullable().catch(null),
+  /** Whether the metronome runs with the text. */
+  click: z.boolean().catch(false),
 });
 
 export const songViewPrefsSchema = z.object({

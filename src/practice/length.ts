@@ -23,6 +23,8 @@ export function estimateLength(lineCount: number, notesSeconds = 0): number {
 
 /** The next multiple of 5 seconds below or above. */
 export function stepLength(seconds: number, direction: -1 | 1): number {
+  // A few bars with a BPM can be shorter than the shortest length to set.
+  if (direction < 0 && seconds <= MIN_SECONDS) return seconds;
   return within(direction < 0 ? (Math.ceil(seconds / STEP) - 1) * STEP : (Math.floor(seconds / STEP) + 1) * STEP);
 }
 

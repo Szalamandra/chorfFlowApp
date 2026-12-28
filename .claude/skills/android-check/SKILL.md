@@ -23,7 +23,8 @@ Look at screenshots as well as at the texts. If the two don't agree, trust the s
 4. **Words and chords.** Long accented lines at `font:1`, `font:1.3` and `font:2`. Every chord stands on its letter, and nothing is cut off. Set the font back to 1.
 5. **Editing.** Type a song and `stop` right after the last letter. At most the last moment is lost. Then a tab of 8 bars a piano part of 8 bars and a chord chart of 16 bars: change, undo, stop, start.
 6. **Practice.** Play a long song to the end. The screen stays on, and the text doesn't stutter. Then tap along with a short song that repeats its chorus, save, and play it: each line lights up when it was tapped, the text goes back for the repeat, and the skip icon passes it. "Leave" and "Discard changes" really leave the page, also with the phone's back button.
-7. **Print and share** with `sh:cmd connectivity airplane-mode enable`. The print screen shows every page. Then turn airplane mode off again.
+7. **Metronome.** Start it on its own page, and in practice with a chart. `log` shows no error of the sound package, and the dots move. Turn the sound off and on while it runs, press the phone's home button, and come back: it has stopped, and starts again. How it sounds is only for a real phone.
+8. **Print and share** with `sh:cmd connectivity airplane-mode enable`. The print screen shows every page. Then turn airplane mode off again.
 
 ## Finish
 

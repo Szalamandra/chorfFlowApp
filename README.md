@@ -1,6 +1,6 @@
 # ChordFlow
 
-A private, offline Android app for song sheets: lyrics with chords, guitar tabs, piano notes, chord charts, practice and PDF export.
+A private, offline Android app for song sheets: lyrics with chords, guitar tabs, piano notes, chord charts, practice with a metronome, and PDF export.
 
 [PLAN.md](PLAN.md) says what is being built and in which order. [CLAUDE.md](CLAUDE.md) has the working rules.
 
@@ -43,6 +43,8 @@ What to try there, because only a hand and a music stand can tell:
 - Can you reach the buttons at the bottom with one hand?
 - Can you read the practice text from the music stand, and does the screen stay on to the end of the song?
 - Tap along with a song that you play on another device. Does practice then keep up with it, and is the jump back to a repeated chorus easy to follow?
+- Is the metronome loud enough, does the click feel even, and does it come together with its light and with the bars of a chart? Try the phone's speaker, and your headphones. Headphones without a cable play every sound a little late.
+- Does music from another app go on while the metronome runs?
 - Does everything still fit with the font size that you use on the phone?
 
 ## How the APK build works
@@ -50,6 +52,8 @@ What to try there, because only a hand and a music stand can tell:
 Android builds on Windows fail on folder names with accented letters and on very long paths. `npm run apk` therefore copies the project to `D:\cfbuild\app` and builds there. Edit only the project itself, because the copy is overwritten every time.
 
 During the build, Java uses Windows' certificate list. Avast scans web traffic with its own certificate, and without this setting every download fails with "PKIX path building failed".
+
+The metronome's sound package runs a small script during the build, which needs Git for Windows in its usual folder, `C:\Program Files\Git`.
 
 Java 17 is expected in `D:\cfbuild\jdk17`. The options at the top of [scripts/build-apk.mjs](scripts/build-apk.mjs) change these locations.
 

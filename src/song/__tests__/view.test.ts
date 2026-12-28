@@ -70,7 +70,7 @@ describe('views', () => {
 
 describe('view settings', () => {
   const layers: Layers = { details: true, labels: true, lyrics: true, chords: true, tabs: true, piano: true, diagrams: false };
-  const practice = { fontSize: 26, seconds: null, timing: null, follow: true, pace: 1, repeats: null };
+  const practice = { fontSize: 26, seconds: null, timing: null, follow: true, pace: 1, repeats: null, click: false };
   const defaults = { transpose: 0, fontSize: 20, instrument: 'guitar', layers, practice };
 
   test('a new song starts with Guitar and every layer on except the diagrams', () => {

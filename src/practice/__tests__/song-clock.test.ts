@@ -31,8 +31,16 @@ describe('the clock of a song', () => {
   });
 
   test('"Every bar gets its real duration, scaled to the length of the song"', () => {
-    expect(clock(song([chart('a', 4), chart('b', 8)], 120))).toMatchObject({ clock: 'bars', length: 24, estimated: true });
-    expect(clock(song([chart('a', 4)], 120), { seconds: 60 })).toMatchObject({ clock: 'bars', length: 60, estimated: false });
+    expect(clock(song([chart('a', 4), chart('b', 8)], 120))).toMatchObject({ clock: 'bars', length: 24, estimated: true, pace: 1 });
+    expect(clock(song([chart('a', 4)], 120), { seconds: 60 })).toMatchObject({ clock: 'bars', length: 60, estimated: false, pace: 7.5 });
+  });
+
+  test('"Only a song that shows nothing but bars, and has a BPM, takes exactly as long as its bars"', () => {
+    expect(clock(song([chart('a', 1)], 120))).toMatchObject({ length: 2, pace: 1 });
+    expect(clock(song([chart('a', 16)], 92)).length).toBeCloseTo((64 * 60) / 92, 9);
+    // Without a BPM, it is a guess like any other.
+    expect(clock(song([chart('a', 1)]))).toMatchObject({ length: 10, pace: 5 });
+    expect(clock(song([words('a'), chart('b', 1)], 97)).length).toBe(10);
   });
 
   test('"The length includes the repeats that are played"', () => {
@@ -46,7 +54,7 @@ describe('the clock of a song', () => {
   });
 
   test('faster and slower', () => {
-    expect(clock(verse, { timing, pace: 1.5 })).toMatchObject({ length: 60, tapped: 40 });
+    expect(clock(verse, { timing, pace: 1.5 })).toMatchObject({ length: 60, tapped: 40, pace: 1.5 });
     expect(clock(verse, { timing, pace: 0.5 }, false).length).toBe(17);
   });
 

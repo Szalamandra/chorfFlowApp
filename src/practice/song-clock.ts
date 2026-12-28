@@ -28,6 +28,8 @@ export type SongClock = {
   length: number;
   /** The length is a guess of the app. */
   estimated: boolean;
+  /** How much longer the song takes than its bars or its taps say. Above 1 is slower. A song that scrolls evenly has no speed of its own, so it has 1. */
+  pace: number;
   /** The length as it was tapped, or null. */
   tapped: number | null;
   /** Lines are played more than once. */
@@ -57,16 +59,20 @@ export function songClock(song: SongDoc, sections: readonly ShownSection[], prac
   if (practice.timing && practice.follow) {
     const shares = tappedShares(songStops(items, bpm), order, practice.timing);
     const tapped = sharedTime(shares, goesBack);
-    if (tapped > 0) return { clock: 'taps', timing: practice.timing, order, length: tapped * practice.pace, estimated: false, tapped, hasRepeats: hasRepeats(shares), repeats: goesBack };
+    if (tapped > 0) return { clock: 'taps', timing: practice.timing, order, length: tapped * practice.pace, estimated: false, pace: practice.pace, tapped, hasRepeats: hasRepeats(shares), repeats: goesBack };
   }
 
   const words = items.filter((item) => barsOf(item) === null).length;
   const seconds = items.reduce((sum, item) => sum + (barsOf(item) ? itemSeconds(item, bpm) : 0), 0);
+  const onlyBars = words === 0;
+  // With a BPM, the length of bars is known, and rounding it would change their speed.
+  const length = practice.seconds ?? (onlyBars && bpm && seconds > 0 ? seconds : estimateLength(words, seconds));
   return {
-    clock: words === 0 ? 'bars' : 'height',
+    clock: onlyBars ? 'bars' : 'height',
     timing: null,
     order,
-    length: practice.seconds ?? estimateLength(words, seconds),
+    length,
+    pace: onlyBars && seconds > 0 ? length / seconds : 1,
     estimated: practice.seconds === null,
     tapped: null,
     hasRepeats: false,

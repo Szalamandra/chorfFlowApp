@@ -1,15 +1,15 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { FixedText } from '@/components/fixed-text';
 import { LeaveQuestion } from '@/components/leave-question';
 import { Note } from '@/components/note';
 import { TapSong } from '@/components/practice/tap-song';
 import { SongWaiting } from '@/components/problem';
+import { TapButton } from '@/components/tap-button';
 import { formatLength } from '@/practice/length';
 import { barsOf, lineOrder, linesOf, songStops } from '@/practice/song-clock';
 import { expectedStep, finishTaps, keepRest, stepsOf, tapsBefore, tapSteps, type Done, type Step } from '@/practice/taps';
@@ -222,55 +222,6 @@ function Tapping({ song, view }: { song: SongDoc; view: SongViewPrefs }) {
   );
 }
 
-type TapButtonProps = {
-  label: string;
-  hint?: string | undefined;
-  /** Gives the seconds to show while the clock runs. */
-  clock?: () => number;
-  /** Gets the time when the finger touched the button. */
-  onTap: (touched: number) => void;
-};
-
-/** A large button that counts from the moment it is touched, and not when the finger leaves it. */
-function TapButton({ label, hint, clock, onTap }: TapButtonProps) {
-  const styles = useStyles();
-  const touched = useRef(false);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={hint ? `${hint}, ${label}` : label}
-      onPressIn={({ nativeEvent: { timestamp } }) => {
-        touched.current = true;
-        const now = performance.now();
-        // The touch knows its own time, by the same clock. A busy phone can notice it a little later.
-        onTap(timestamp <= now && now - timestamp < 1000 ? timestamp : now);
-      }}
-      // A screen reader presses the button without touching it.
-      onPress={() => {
-        if (!touched.current) onTap(performance.now());
-        touched.current = false;
-      }}
-      style={({ pressed }) => [styles.tap, pressed && styles.tapPressed]}>
-      <FixedText style={styles.tapLabel}>{label}</FixedText>
-      {clock && <Seconds clock={clock} />}
-    </Pressable>
-  );
-}
-
-function Seconds({ clock }: { clock: () => number }) {
-  const styles = useStyles();
-  const latest = useRef(clock);
-  useEffect(() => {
-    latest.current = clock;
-  });
-  const [now, setNow] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Math.floor(latest.current())), 200);
-    return () => clearInterval(timer);
-  }, []);
-  return <FixedText style={styles.tapTime}>{formatLength(now)}</FixedText>;
-}
-
 const useStyles = themed((c) => ({
   page: { flex: 1, width: '100%', maxWidth: 1200, alignSelf: 'center' },
   pageAside: { flexDirection: 'row', gap: 16 },
@@ -278,8 +229,4 @@ const useStyles = themed((c) => ({
   controls: { gap: 10, paddingTop: 10, paddingHorizontal: 8 },
   controlsAside: { width: 300, justifyContent: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
-  tap: { minHeight: 104, borderRadius: 24, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', boxShadow: `0 0 20px ${c.glow}` },
-  tapPressed: { backgroundColor: c.accentPressed },
-  tapLabel: { color: c.onAccent, fontSize: 24, fontWeight: '700' },
-  tapTime: { color: c.onAccent, fontSize: 16, fontVariant: ['tabular-nums'] },
 }));

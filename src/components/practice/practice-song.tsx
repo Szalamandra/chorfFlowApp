@@ -21,6 +21,7 @@ import type { ShownSection } from '@/song/shown';
 import { themed, useColors } from '@/theme';
 
 import { Icon } from '../icon';
+import type { ClickLink } from '../metronome/practice-click';
 import { PageText, SIDES, usePage } from './page';
 
 /** The reading guide stands at this part of the height. */
@@ -33,6 +34,13 @@ const LONGEST_FRAME_MS = { height: 100, bars: 1000, taps: 1000 };
 const GLIDE_MS = 90;
 const DOT = 9;
 const SKIP = 52;
+
+/** The moment that a frame is for, by `Date.now()`. A busy phone draws it a little later. */
+const momentOf = (timestamp: number) => {
+  'worklet';
+  const late = performance.now() - timestamp;
+  return Date.now() - (late > 0 && late < 100 ? late : 0);
+};
 
 export type PracticeHandle = {
   /** Gets ready to play, and tells whether that is from the first line. */
@@ -55,6 +63,7 @@ type Props = {
   show: { bars: boolean; chords: boolean };
   /** The IDs of the chords above each line of words, by the ID of the line. */
   chordIds: ReadonlyMap<string, readonly string[]>;
+  click: ClickLink;
   onPassed: (seconds: number) => void;
   onEnd: () => void;
   ref: RefObject<PracticeHandle | null>;
@@ -68,7 +77,7 @@ type Props = {
  * a repeat, it gets smaller until the text has arrived. Both change on the thread that draws, so other work in the
  * app can't make the text stutter.
  */
-export function PracticeSong({ sections, bpm, head, fontSize, naming, running, clock, show, chordIds, onPassed, onEnd, ref }: Props) {
+export function PracticeSong({ sections, bpm, head, fontSize, naming, running, clock, show, chordIds, click, onPassed, onEnd, ref }: Props) {
   const styles = useStyles();
   const { accentText, onAccent } = useColors();
   const [{ width, height }, setWindow] = useState({ width: 0, height: 0 });
@@ -88,22 +97,36 @@ export function PracticeSong({ sections, bpm, head, fontSize, naming, running, c
   const grabbed = useSharedValue(0);
   /** The next repeat will be left out. */
   const skipping = useSharedValue(false);
+  /** The metronome was told that the text moves. */
+  const flowing = useSharedValue(false);
+  /** The text waits until this moment, so that the first click comes in time. */
+  const startAt = useSharedValue(0);
+  /** When the metronome last heard from the text, in seconds of the song. */
+  const told = useSharedValue(0);
+  const clicking = useSharedValue(false);
   /** The button for it is there, and whether it was pressed. */
   const [offer, setOffer] = useState({ shown: false, chosen: false });
 
   useEffect(() => guideAt.set(guide), [guide, guideAt]);
   useEffect(() => moving.set(running), [running, moving]);
+  const { on: clickOn, lead, onTimeline, onFlow } = click;
+  useEffect(() => {
+    clicking.set(clickOn);
+    flowing.set(false);
+  }, [clickOn, clicking, flowing]);
 
   const onPlaced = useCallback(
     (lines: LineBox[], stops: Stop[]) => {
       const next = buildTimeline({ clock: clock.clock, shares: sharesOf(clock, stops, lines), stops, lines, length: clock.length, repeats: clock.repeats });
+      onTimeline(next, stops);
       scheduleOnUI(() => {
         'worklet';
         time.set(sameTime(timeline.get(), next, time.get()));
         timeline.set(next);
+        told.set(-Infinity);
       });
     },
-    [clock, time, timeline],
+    [clock, time, timeline, told, onTimeline],
   );
   const page = usePage({ sections, bpm, fontSize, width: width - SIDES.paddingLeft - SIDES.paddingRight, ready: height > 0, onPlaced });
 
@@ -135,7 +158,7 @@ export function PracticeSong({ sections, bpm, head, fontSize, naming, running, c
   );
 
   /** Goes to another time. The text follows with a short movement. */
-  const seek = (to: number) => {
+  const jump = (to: number) => {
     'worklet';
     slide.set(slide.get() + placeAt(timeline.get(), time.get()) - placeAt(timeline.get(), to));
     gliding.set(true);
@@ -143,19 +166,33 @@ export function PracticeSong({ sections, bpm, head, fontSize, naming, running, c
     skipping.set(false);
     time.set(to);
   };
+  /** The same, and a steady click begins again. */
+  const seek = (to: number) => {
+    'worklet';
+    flowing.set(false);
+    jump(to);
+  };
   const skip = () => {
     'worklet';
     const song = timeline.get();
     const { start, end } = repeatTimes(song, repeatAt(song, time.get()));
-    if (time.get() >= start) seek(Math.min(end, song.length));
+    if (time.get() >= start) jump(Math.min(end, song.length));
     // The line at the guide comes to its end first. A second tap takes it back.
     else skipping.set(!skipping.get());
   };
 
-  useFrameCallback(({ timeSincePreviousFrame }) => {
-    const passed = timeSincePreviousFrame ?? 0;
-    if (touching.get()) return;
+  const pauseClick = () => {
+    'worklet';
+    if (!flowing.get()) return;
+    flowing.set(false);
+    scheduleOnRN(onFlow, { kind: 'stop', time: 0, at: 0 });
+  };
+
+  useFrameCallback(({ timestamp, timeSincePreviousFrame }) => {
+    let passed = timeSincePreviousFrame ?? 0;
+    if (touching.get()) return pauseClick();
     if (settling.get() > 0) {
+      pauseClick();
       settling.set(settling.get() - Math.min(passed, LONGEST_FRAME_MS.height));
       return;
     }
@@ -166,9 +203,24 @@ export function PracticeSong({ sections, bpm, head, fontSize, naming, running, c
       slide.set(Math.abs(left) < 0.5 ? 0 : left);
       if (Math.abs(left) < 0.5) gliding.set(false);
     }
-    if (!plays) return;
+    if (!plays) return pauseClick();
 
     const now = time.get();
+    if (clicking.get()) {
+      const moment = momentOf(timestamp);
+      if (!flowing.get()) {
+        flowing.set(true);
+        startAt.set(moment + lead.get());
+        told.set(now);
+        scheduleOnRN(onFlow, { kind: 'start', time: now, at: startAt.get() });
+      } else if (moment > startAt.get() && Math.abs(now - told.get()) >= 1) {
+        told.set(now);
+        // The time still is that of the frame before.
+        scheduleOnRN(onFlow, { kind: 'move', time: now, at: moment - passed });
+      }
+      if (moment <= startAt.get()) return;
+      passed = Math.min(passed, moment - startAt.get());
+    }
     let next = now + Math.min(passed, LONGEST_FRAME_MS[song.clock]) / 1000;
     if (skipping.get()) {
       const { start, end } = repeatTimes(song, repeatAt(song, now));

@@ -17,6 +17,17 @@ export function HeaderButton({ label, plain = false, onPress }: Props) {
   );
 }
 
+/** An icon at the top right of a page that leads to another one. */
+export function HeaderIcon({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const styles = useStyles();
+  const { text } = useColors();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} style={styles.icon} onPress={onPress}>
+      <Icon name={icon} size={26} color={text} />
+    </Pressable>
+  );
+}
+
 /** An icon at the top right of a page that switches something on or off. */
 export function HeaderSwitch({ icon, label, on, onPress }: { icon: IconName; label: string; on: boolean; onPress: () => void }) {
   const styles = useStyles();

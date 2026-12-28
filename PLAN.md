@@ -4,7 +4,7 @@ ChordFlow is a private Android app for writing, practising and printing song she
 
 This plan replaces the earlier drafts in [docs/archive/](docs/archive/). Don't build from those. The rules that apply to every phase are in [CLAUDE.md](CLAUDE.md).
 
-**Status:** Phases 1 to 11 are built and work in the browser preview. Still open are the checks on Android, first on the emulator and then on a phone: songs survive closing and reopening the app (Phase 1), export, uninstall, reinstall and import give identical songs (Phase 2), long accented lines wrap with every chord in place (Phase 3), entering a full song with the phone's keyboard, then force-closing the app, loses at most the last moment of typing (Phase 4), a full song scrolls smoothly to the end without the screen turning off (Phase 5), a multi-page song prints in airplane mode, with page numbers and with no chord separated from its line (Phase 6), an 8-bar riff can be entered, edited, undone and printed (Phase 7), so can an 8-bar piano part for two hands, which also survives a restart (Phase 8), and the app starts without a black screen, updates over an older version, prints and shares without internet permission, and stays readable with a large system font (Phase 9). A chord chart of 16 bars can be entered, edited, undone, practised and printed (Phase 10). Practice follows a song that was tapped along with on the phone, with a repeated chorus and with the repeat skipped (Phase 11). The two open Phase 0 checks belong to these: wrapping to Phase 3, and to Phase 7 whether a thumb hits the right place on the touch grid. Only a real phone can answer that, and whether the piano keys are easy to hit.
+**Status:** Phases 1 to 12 are built and work in the browser preview. Still open are the checks on Android, first on the emulator and then on a phone: songs survive closing and reopening the app (Phase 1), export, uninstall, reinstall and import give identical songs (Phase 2), long accented lines wrap with every chord in place (Phase 3), entering a full song with the phone's keyboard, then force-closing the app, loses at most the last moment of typing (Phase 4), a full song scrolls smoothly to the end without the screen turning off (Phase 5), a multi-page song prints in airplane mode, with page numbers and with no chord separated from its line (Phase 6), an 8-bar riff can be entered, edited, undone and printed (Phase 7), so can an 8-bar piano part for two hands, which also survives a restart (Phase 8), and the app starts without a black screen, updates over an older version, prints and shares without internet permission, and stays readable with a large system font (Phase 9). A chord chart of 16 bars can be entered, edited, undone, practised and printed (Phase 10). Practice follows a song that was tapped along with on the phone, with a repeated chorus and with the repeat skipped (Phase 11). The metronome can be heard, sounds even, stays with the bars of a chart, and lets the music of other apps go on (Phase 12). The two open Phase 0 checks belong to these: wrapping to Phase 3, and to Phase 7 whether a thumb hits the right place on the touch grid. Only a real phone can answer that, and whether the piano keys are easy to hit.
 
 ## Scope
 
@@ -166,7 +166,7 @@ type ChartBlock = {
 **Practice**
 - The reading guide is a fixed height on the screen, about a third of the way down. The line at the guide is the last one whose top has reached it. In a gap between two lines, it is still the line above the gap. Before the first line, it is the first line.
 - The length of the song is the time from the top of the first line to the bottom of the last one at the guide, at an even speed. It is a view setting, so the text size, the screen and the shown layers never change how long the song takes.
-- Until a length is set, it is estimated and shown with "about". Each line on the screen counts as 6 seconds, and so do neighbouring lines of a tab typed as text together. A bar of a guitar tab or of piano notes counts with its real duration at the song's BPM, which counts quarter notes, or as 2 seconds without a BPM. A length is at least 0:10 and at most 60:00, also when it is estimated.
+- Until a length is set, it is estimated and shown with "about". Each line on the screen counts as 6 seconds, and so do neighbouring lines of a tab typed as text together. A bar of a guitar tab, of piano notes or of a chart counts with its real duration at the song's BPM, which counts quarter notes, or as 2 seconds without a BPM. The estimate is a whole number of seconds. A length is at least 0:10 and at most 60:00, also when it is estimated. Only a song that shows nothing but bars, and has a BPM, takes exactly as long as its bars until a length is set, even if that is less than 0:10.
 - A length is typed as minutes and seconds, `3:45`. `3.45` and `3,45` mean the same, because a number keyboard may have no colon. Seconds have two digits and stay below 60. A number on its own means minutes.
 - The − and + buttons go to the next lower or higher multiple of 5 seconds.
 - A tap on the text brings that point to the guide. Playing goes on from there, and a paused song stays paused. A tap in a gap leads to the top of the next line. A tap above the first line leads to its top, and a tap below the last line leads to the top of the last line.
@@ -205,6 +205,19 @@ type ChartBlock = {
 **Practice: what lights up**
 - The line at the guide always lights up. With "Lines and bars", the current bar does too, wherever the time of its bars is known: in a song with times, and in one that shows nothing but bars.
 - With "Chords too", the chord of the line at the guide that started last lights up. In a chart, that is known from its beats, and only a chord of the current bar counts. Above words, only a chord with a tap of its own can light up. The app never guesses its time.
+
+**Metronome**
+- The BPM counts quarter notes, as everywhere. A bar has as many beats as the upper number of its time signature, and each beat is as long as the lower number says. So 6/8 has six beats, each half as long as a quarter note. Every beat has a click and a light, and the first click of a bar is higher.
+- The BPM found by tapping is the average speed from the first to the last tap, rounded to a whole number. It needs at least three taps, and only the last eight count. After a pause of more than three seconds, a tap begins a new count. The result is never below 20 or above 400.
+- −1 and +1 lead to the next whole number, and −5 and +5 go four further. They stop at 20 and 400.
+- When the speed or the time signature changes while the metronome runs, it goes on from the same point of the current beat.
+- In practice mode, the click runs only while the text moves. In a song that shows nothing but bars and doesn't follow taps, it follows these bars exactly, each with its own time signature, also when the song is faster or slower than its BPM.
+- In every other song, the click is steady, at the BPM and the time signature of the song. It begins with the first beat of a bar whenever the text starts to move: after Play, after a tap on the text, after a finger moved it, and after a panel. Repeats, and skipping one, don't disturb it.
+- In a song that follows its taps, the steady click gets slower and faster with the song. The page says that it can drift away from the text. In a song that scrolls evenly, the length only sets the speed of the text, and never changes the click.
+- The page shows the BPM that is heard. For a song without a BPM, the app asks for one, and never guesses.
+- Keeping a BPM in the song changes its details, like the page "Song details" does. In a song that shows nothing but bars, a length that was set goes away, so that the bars play at this BPM.
+- The BPM belongs to the song. Whether the click is on belongs to its view settings, and is off at first. Sound, light, and the BPM and time signature of the metronome's own page are app settings. Sound or light always stays on. Every backup has all of them.
+- The metronome stops when its page is closed and when the app goes to the background. Music from other apps goes on.
 
 **PDF**
 - A PDF starts with what the song page shows. "As on screen" uses the instrument of the song and its choice of lyrics and chords. "Lyrics" shows only the words. "Chords" shows words and chords. "Guitar sheet" and "Piano sheet" show words, chords and diagrams for that instrument, whatever the song page shows. "Guitar tab" and "Piano notes" show only those, for that instrument. "Full arrangement" shows words, chords, tabs and piano notes, with the chords as a guitarist plays them. These three aren't offered for a songbook, and only for a song that has what they show. "Full arrangement" needs both tabs and piano notes.
@@ -376,8 +389,8 @@ type ChartBlock = {
 | Table | Contents |
 |---|---|
 | `songs` | `id`, `doc` (the song as JSON), `schema_version`, `revision`, `deleted_at`, plus copies of title, artist, kind, key, BPM and updated date for the library list |
-| `song_view_prefs` | Per song: visible layers, instrument, transpose, font size, and for practice the text size, the length of the song, its tapped times and whether it goes back for repeats |
-| `app_prefs` | Theme, chord naming, countdown, what lights up in practice, whether songs go back for repeats, PDF choices, the last songbook, date of the last export |
+| `song_view_prefs` | Per song: visible layers, instrument, transpose, font size, and for practice the text size, the length of the song, its tapped times, whether it goes back for repeats and whether the metronome is on |
+| `app_prefs` | Theme, chord naming, countdown, what lights up in practice, whether songs go back for repeats, the metronome, PDF choices, the last songbook, date of the last export |
 | `restore_snapshots` | The last three copies of the library, each made just before a restore |
 
 - The library columns are written from the document in the same statement that saves it, so they can't drift apart.
@@ -594,6 +607,18 @@ The rules are under **Practice** in the song model.
 
 **Done when** you can tap along with a song that has a repeated chorus, and practice then follows it to the end, with the repeat and with the repeat skipped.
 
+### Phase 12: Metronome
+
+- A click and a light on every beat in practice mode, switched on with an icon for each song. It follows the bars of charts, tabs and piano notes, and is steady for other songs.
+- The speed is found by tapping a button in time, and can be kept in the song
+- The metronome on its own page, for playing without a song
+- Sound and light can be switched off, but not both
+- Version 1.3.0
+
+The rules are under **Metronome** in the song model.
+
+**Done when** you can find the speed of a song by tapping, keep it, and practise a chart with a click that stays with its bars.
+
 ## Technical choices
 
 | Need | Choice |
@@ -604,6 +629,7 @@ The rules are under **Practice** in the song model.
 | Validation | `zod` |
 | PDF | `expo-print`, from HTML and CSS |
 | Practice | `react-native-reanimated` for the scrolling, `react-native-gesture-handler` for taps, `expo-keep-awake` |
+| Metronome | `react-native-audio-api` (MIT), which plays each click at a time set in advance on the phone's audio clock. The app makes the sounds itself. |
 | Chord theory | `tonal` |
 | Guitar shapes | `@tombatossals/chords-db` (MIT), with every shape checked by the app |
 | Diagrams | SVG drawn by the app, shown with `react-native-svg` |
@@ -615,13 +641,14 @@ The rules are under **Practice** in the song model.
 - Visible characters are counted with `unicode-segmenter` everywhere, so the phone and the browser preview always agree.
 - The browser preview (`npm run web`) is for development only. ChordFlow stays an Android app.
 - `expo-sqlite` doesn't run in Node, so repository tests use Node's built-in SQLite behind a small adapter.
+- `react-native-audio-api` can also read audio files, record and play in the background. ChordFlow needs none of that, so these parts are switched off in `app.json`. They would download extra files for the build and ask for permissions.
 - Look: "Stage Light", defined in [design/design.md](design/design.md). The app uses the phone's own sans-serif font.
 
 ## After V1
 
 In this order, one at a time:
 
-1. **Small extras:** a metronome, chord inversions, sheet music notation, and password-protected backups.
+1. **Small extras:** chord inversions, sheet music notation, and password-protected backups.
 2. **Optional sync.** Whole songs only. If two devices changed the same song, keep both copies. The app stays fully usable without an account, and nothing uploads without being asked. Sync doesn't replace backups, because deletions sync too. Choose the service then.
 3. **AI, starting with one real feature:** chord suggestions for lyrics you supply. These are creative suggestions, not the original recording's chords.
 4. **Audio analysis** of files you supply: key, tempo and chord drafts first, then note drafts. Try Basic Pitch (Apache-2.0) for notes. Essentia.js is AGPL-3.0 and its npm package was last updated in 2022, so check both points before relying on it.

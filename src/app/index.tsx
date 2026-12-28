@@ -10,7 +10,7 @@ import { backupReminder } from '@/backup/reminder';
 import { Button } from '@/components/button';
 import { ChoiceRow } from '@/components/choice-row';
 import { FixedText } from '@/components/fixed-text';
-import { HeaderButton } from '@/components/header-button';
+import { HeaderButton, HeaderIcon } from '@/components/header-button';
 import { Loading } from '@/components/loading';
 import { Note } from '@/components/note';
 import { Problem } from '@/components/problem';
@@ -84,7 +84,12 @@ export default function LibraryScreen() {
               <FixedText style={styles.brandName}>ChordFlow</FixedText>
             </View>
           ),
-          headerRight: () => <HeaderButton plain label="Settings" onPress={() => router.push('/settings')} />,
+          headerRight: () => (
+            <View style={styles.header}>
+              <HeaderIcon icon="metronome" label="Metronome" onPress={() => router.push('/metronome')} />
+              <HeaderButton plain label="Settings" onPress={() => router.push('/settings')} />
+            </View>
+          ),
         }}
       />
       {!empty && <SearchField value={query} onChange={setQuery} />}
@@ -188,6 +193,7 @@ export default function LibraryScreen() {
 const useStyles = themed((c) => ({
   page: { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  header: { flexDirection: 'row', alignItems: 'center' },
   brandName: { color: c.text, fontSize: 21, fontWeight: '700' },
   filter: { paddingHorizontal: 16, paddingVertical: 4 },
   notice: { paddingHorizontal: 20, paddingVertical: 8 },
