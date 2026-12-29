@@ -20,9 +20,9 @@ function decode(node: XmlAST): XmlAST {
 }
 
 type TapProps = {
-  /** Called with the name of the chord that was tapped. */
-  onChord?: ((name: string) => void) | undefined;
-  /** The names that can be tapped. Marks such as "N.C." are left out. */
+  /** Called with the key of the chord that was tapped, or else its name. */
+  onChord?: ((key: string) => void) | undefined;
+  /** The keys that can be tapped. Marks such as "N.C." are left out. */
   tappable?: { has: (name: string) => boolean } | undefined;
 };
 
@@ -87,18 +87,18 @@ export const ChartRowPicture = memo(function ChartRowPicture({ row, onChord, tap
         ))}
       {tapsChords &&
         row.bars.flatMap((bar) =>
-          bar.chords.map(({ id, name, x }, i) => {
+          bar.chords.map(({ id, name, key = name, x }, i) => {
             // A chord also has the time until the next one.
             const end = bar.chords[i + 1]?.x ?? bar.x + bar.width;
             const start = i === 0 ? Math.max(bar.x, x - row.size) : x;
-            if (!tappable?.has(name)) return null;
+            if (!tappable?.has(key)) return null;
             return (
               <Pressable
                 key={id}
                 accessibilityRole="button"
                 accessibilityLabel={`Chord ${name}, bar ${bar.number}`}
                 style={[styles.tap, { left: start, width: end - start }]}
-                onPress={() => onChord(name)}
+                onPress={() => onChord(key)}
               />
             );
           }),

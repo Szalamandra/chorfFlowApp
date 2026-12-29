@@ -1,11 +1,10 @@
 import { Pressable, Text, View } from 'react-native';
 
 import type { ChordNaming } from '@/music/chord';
-import { chordNotes } from '@/music/chord-notes';
-import { guitarShapes } from '@/music/guitar-shapes';
+import type { PianoRange } from '@/music/diagrams';
 import type { Instrument, SongViewPrefs } from '@/settings/prefs';
 import type { Chord, SongDoc } from '@/song/schema';
-import { songFacts, type ShownSong } from '@/song/shown';
+import { lowestToTell, songFacts, type ShownChord, type ShownSong } from '@/song/shown';
 import { themed } from '@/theme';
 
 import { GuitarDiagram, PianoDiagram } from './chord-diagram';
@@ -14,7 +13,7 @@ import { Note } from './note';
 type Props = {
   song: SongDoc;
   view: Pick<SongViewPrefs, 'layers' | 'instrument'>;
-  chords: ShownSong['chords'];
+  shown: ShownSong;
   naming: ChordNaming;
   /** For a page that already has the title at its top. */
   hideTitle?: boolean;
@@ -23,7 +22,7 @@ type Props = {
 };
 
 /** What stands above the words: the title, the details and the chord diagrams. */
-export function SongHead({ song, view, chords, naming, hideTitle = false, onChord }: Props) {
+export function SongHead({ song, view, shown: { chords, pianoRange }, naming, hideTitle = false, onChord }: Props) {
   const styles = useStyles();
   const { layers, instrument } = view;
   const { title, artist } = song.meta;
@@ -39,8 +38,8 @@ export function SongHead({ song, view, chords, naming, hideTitle = false, onChor
       )}
       {layers.diagrams && chords.size > 0 && (
         <View style={styles.diagrams}>
-          {[...chords].map(([name, chord]) => (
-            <ChordCard key={name} name={name} chord={chord.shown} instrument={instrument} naming={naming} onPress={onChord && (() => onChord(chord.stored))} />
+          {[...chords].map(([key, chord]) => (
+            <ChordCard key={key} chord={chord} range={pianoRange} instrument={instrument} naming={naming} onPress={onChord && (() => onChord(chord.stored))} />
           ))}
         </View>
       )}
@@ -48,19 +47,22 @@ export function SongHead({ song, view, chords, naming, hideTitle = false, onChor
   );
 }
 
-type CardProps = { name: string; chord: Chord; instrument: Instrument; naming: ChordNaming; onPress?: () => void };
+type CardProps = { chord: ShownChord; range: PianoRange | undefined; instrument: Instrument; naming: ChordNaming; onPress?: () => void };
 
 /** A small diagram. Tapping it opens the large one. */
-function ChordCard({ name, chord, instrument, naming, onPress }: CardProps) {
+function ChordCard({ chord, range, instrument, naming, onPress }: CardProps) {
   const styles = useStyles();
-  const known = instrument === 'piano' ? chordNotes(chord) : null;
-  const shape = instrument === 'guitar' ? guitarShapes(chord)[0] : undefined;
+  const { name } = chord;
+  const { guitar, piano } = chord.voicing();
+  const shape = guitar?.shapes[guitar.index];
+  const lowest = lowestToTell(chord, naming);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Diagram of ${name}`} disabled={!onPress} onPress={onPress} style={styles.card}>
       <Text style={styles.cardName}>{name}</Text>
       {shape && <GuitarDiagram shape={shape} width={74} small />}
-      {known && <PianoDiagram notes={known} naming={naming} keyWidth={12} small />}
-      {!shape && !known && <Text style={styles.missing}>No checked shape</Text>}
+      {shape && lowest && <Text style={styles.missing}>{lowest}</Text>}
+      {piano && <PianoDiagram keys={piano} naming={naming} keyWidth={range ? 10 : 12} range={range} small />}
+      {!shape && !piano && <Text style={styles.missing}>{instrument === 'guitar' ? 'No checked shape' : 'Notes not known'}</Text>}
     </Pressable>
   );
 }

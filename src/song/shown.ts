@@ -1,9 +1,11 @@
 // The lines a song shows with its view settings. See "What a song shows" in PLAN.md.
-import { formatChord, type ChordNaming } from '@/music/chord';
+import type { ChordName, NamedChart } from '@/music/chart-layout';
+import { formatChord, formatNote, type ChordNaming } from '@/music/chord';
+import { rangeOf, type PianoKey, type PianoRange } from '@/music/diagrams';
 import { countLetters } from '@/music/graphemes';
+import { chordKey, closePositions, guitarVoicing, pianoVoicing, type GuitarVoicing } from '@/music/inversions';
 import type { PlacedChord } from '@/music/layout';
-import type { NamedChart } from '@/music/chart-layout';
-import { createTransposer, movePiano, pianoAccidentals, type Accidentals } from '@/music/transpose';
+import { createTransposer, movePiano, pianoAccidentals, pitchOf, type Accidentals } from '@/music/transpose';
 import type { SongViewPrefs } from '@/settings/prefs';
 
 import { chordsOf } from './chords-of';
@@ -18,15 +20,32 @@ export type ShownPiano = { id: string; piano: PianoBlock; accidentals: Accidenta
 type ShownChart = { id: string; chart: NamedChart };
 /** `label` is null when it is hidden or empty. */
 export type ShownSection = { id: string; label: string | null; lines: (ShownLine | ShownTab | ShownPiano | ShownChart)[] };
-/** `stored` is the chord in the song, and `shown` is the one on the screen. */
-type ShownChord = { stored: Chord; shown: Chord };
+/** How to play a chord on the instrument of the song. The other one is null, and so is a chord that the app can't show. */
+type Voicing = {
+  guitar: GuitarVoicing | null;
+  piano: PianoKey[] | null;
+  /** The lowest note, when it is neither the root nor written in the song. */
+  inverted: string | null;
+};
+export type ShownChord = {
+  /** The chord in the song. */
+  stored: Chord;
+  /** The one on the screen, in the chosen key. */
+  shown: Chord;
+  /** With its lowest note, where the view asks for it. */
+  name: string;
+  /** Worked out when it is needed, because the guitar shapes take time to load. */
+  voicing: () => Voicing;
+};
 
 export type ShownSong = {
   /** The key on the screen, if the song has one. */
   key: string | undefined;
   sections: ShownSection[];
-  /** Every chord once, by its name on the screen. Marks such as "N.C." have nothing to open. */
+  /** Every chord once, by its name in the chosen key, without an added lowest note. Marks such as "N.C." have nothing to open. */
   chords: Map<string, ShownChord>;
+  /** The part of the piano that all diagrams show, when the chords stand close together. */
+  pianoRange: PianoRange | undefined;
   /** The chords are in another key than the tabs, which stay as they are written. */
   tabsInOwnKey: boolean;
 };
@@ -42,30 +61,63 @@ export function songFacts({ bpm, timeSignature, capo }: SongDoc['meta'], instrum
   ];
 }
 
+/** Names the lowest note of a chord, where its name doesn't do that. */
+export function lowestToTell({ shown, name, voicing }: ShownChord, naming: ChordNaming): string | null {
+  const { inverted } = voicing();
+  return inverted !== null && name === formatChord(shown, naming) ? `Lowest note ${formatNote(inverted, naming)}` : null;
+}
+
 /** A chart with the names of its chords on the screen. */
-export const nameChart = ({ id, timeSignature, measures }: ChartBlock, nameOf: (chord: Chord) => string): NamedChart => ({
+export const nameChart = ({ id, timeSignature, measures }: ChartBlock, nameOf: (chord: Chord) => ChordName): NamedChart => ({
   id,
   timeSignature,
-  measures: measures.map((bar) => ({ id: bar.id, chords: bar.chords.map(({ id: chordId, tick, chord }) => ({ id: chordId, tick, name: nameOf(chord) })) })),
+  measures: measures.map((bar) => ({ id: bar.id, chords: bar.chords.map(({ id: chordId, tick, chord }) => ({ id: chordId, tick, ...nameOf(chord) })) })),
 });
 
-export type SongParts = Pick<SongViewPrefs, 'layers' | 'transpose' | 'instrument'> & {
+export type SongParts = Pick<SongViewPrefs, 'layers' | 'transpose' | 'instrument' | 'inversions'> & {
   /** Shows tabs and piano notes together, as in a full arrangement. */
   everyPart?: boolean;
 };
 
+/** What `inverted` says about the lowest string or key. */
+function invertedNote(chord: Chord, lowest: string | undefined): string | null {
+  if ('text' in chord || chord.bass || lowest === undefined || pitchOf(lowest) === pitchOf(chord.root)) return null;
+  return lowest;
+}
+
 export function showSong(song: SongDoc, view: SongParts, naming: ChordNaming): ShownSong {
-  const { layers } = view;
+  const { layers, instrument, inversions } = view;
   const transposer = createTransposer(song, shownShift(song.meta.capo, view));
-  const nameOf = (chord: Chord) => formatChord(transposer.chord(chord), naming);
+  const keyOf = (chord: Chord) => formatChord(transposer.chord(chord), naming);
+
+  const all = chordsOf(song).filter((chord) => 'root' in chord);
+  const choiceOf = (chord: Chord) => inversions[instrument][chordKey(chord)];
+  const close = instrument === 'piano' && inversions.close ? closePositions(all.map((chord) => ({ key: chordKey(chord), chord: transposer.chord(chord), choice: choiceOf(chord) }))) : null;
 
   const chords = new Map<string, ShownChord>();
-  for (const chord of chordsOf(song))
-    if ('root' in chord && !chords.has(nameOf(chord))) chords.set(nameOf(chord), { stored: chord, shown: transposer.chord(chord) });
+  for (const stored of all) {
+    const key = keyOf(stored);
+    if (chords.has(key)) continue;
+    const chord = transposer.chord(stored);
+    let found: Voicing | undefined;
+    const voicing = () => {
+      if (found) return found;
+      const guitar = instrument === 'guitar' ? guitarVoicing(chord, choiceOf(stored)) : null;
+      const piano = instrument === 'piano' ? (close?.get(chordKey(stored)) ?? pianoVoicing(chord, choiceOf(stored))) : null;
+      return (found = { guitar, piano, inverted: invertedNote(chord, guitar?.lowest ?? piano?.[0]?.name) });
+    };
+    const bass = inversions.inNames ? voicing().inverted : null;
+    chords.set(key, { stored, shown: chord, name: bass === null ? key : formatChord({ ...chord, bass }, naming), voicing });
+  }
+  const nameOf = (chord: Chord): ChordName => {
+    const key = keyOf(chord);
+    const name = chords.get(key)?.name ?? key;
+    return name === key ? { name } : { name, key };
+  };
 
   const showLine = (line: LyricLine): ShownLine | null => {
     const text = layers.lyrics ? line.text : '';
-    const marks = layers.chords ? line.chords.map(({ at, chord }) => ({ at, name: nameOf(chord) })) : [];
+    const marks = layers.chords ? line.chords.map(({ at, chord }) => ({ at, ...nameOf(chord) })) : [];
     // Without its chords, or without its words, a line can be empty.
     if (marks.length === 0 && (!layers.lyrics || line.chords.length > 0) && text.trim() === '') return null;
     return { id: line.id, text, chords: marks };
@@ -85,7 +137,10 @@ export function showSong(song: SongDoc, view: SongParts, naming: ChordNaming): S
     const label = layers.labels && section.label !== '' && (layers.lyrics || layers.chords || lines.length > 0) ? section.label : null;
     return label === null && lines.length === 0 ? [] : [{ id: section.id, label, lines }];
   });
-  return { key: transposer.key, sections, chords, tabsInOwnKey: tabs && view.transpose % 12 !== 0 && partsOf(song).tabs };
+  // A written bass note is for the other hand, and would make every keyboard longer.
+  const together = close ? all.flatMap((chord) => close.get(chordKey(chord))?.slice(chord.bass ? 1 : 0) ?? []) : [];
+  const pianoRange = together.length > 0 ? rangeOf(together) : undefined;
+  return { key: transposer.key, sections, chords, pianoRange, tabsInOwnKey: tabs && view.transpose % 12 !== 0 && partsOf(song).tabs };
 }
 
 /** What stands together: a line of words, neighbouring lines of a tab typed as text, a real tab, piano notes, or a chord chart. */

@@ -13,7 +13,7 @@ export type PdfChoice = {
   piano: boolean;
   diagrams: 'off' | PdfPrefs['diagramsAt'];
 };
-export type PdfView = Pick<SongViewPrefs, 'layers' | 'transpose' | 'instrument'>;
+export type PdfView = Pick<SongViewPrefs, 'layers' | 'transpose' | 'instrument' | 'inversions'>;
 
 /** The choice a PDF starts with: like the song page, or for a songbook with details and labels, but without diagrams. */
 export function firstChoice(view: PdfView | null, diagramsAt: PdfPrefs['diagramsAt']): PdfChoice {
@@ -55,10 +55,11 @@ export function switchesFor({ tabs, piano }: Parts, content: PdfContent, view: P
 }
 
 /** The view settings that a song is printed with. */
-export function printedView({ layers, transpose, instrument }: PdfView, { content, details, labels, tabs, piano, diagrams }: PdfChoice): PdfView & SongParts {
+export function printedView({ layers, transpose, instrument, inversions }: PdfView, { content, details, labels, tabs, piano, diagrams }: PdfChoice): PdfView & SongParts {
   const words = content !== 'tab' && content !== 'notes';
   return {
     transpose,
+    inversions,
     instrument: INSTRUMENTS[content] ?? instrument,
     ...(content === 'full' ? { everyPart: true } : {}),
     layers: {

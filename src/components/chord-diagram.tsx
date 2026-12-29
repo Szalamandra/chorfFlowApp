@@ -2,8 +2,7 @@ import { Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { formatNote, type ChordNaming } from '@/music/chord';
-import type { ChordNotes } from '@/music/chord-notes';
-import { describeShape, drawGuitar, drawPiano, pianoKeys, type Drawing } from '@/music/diagrams';
+import { describeShape, drawGuitar, drawPiano, type Drawing, type PianoKey, type PianoRange } from '@/music/diagrams';
 import type { GuitarShape } from '@/music/guitar-shapes';
 import { themed, useColors } from '@/theme';
 import { instrumentColors } from '@/theme/colors';
@@ -22,20 +21,23 @@ export function GuitarDiagram({ shape, width, small }: { shape: GuitarShape; wid
 }
 
 type PianoProps = {
-  notes: ChordNotes;
+  /** From low to high, with their English names. */
+  keys: readonly PianoKey[];
   naming: ChordNaming;
   /** The width of one white key, so chords over two octaves get a wider keyboard. */
   keyWidth: number;
+  /** The part of the piano to show, if it isn't just the one with these keys. */
+  range?: PianoRange | undefined;
   /** Puts the names of the notes below the keyboard instead of on its keys. */
   small?: boolean;
 };
 
-export function PianoDiagram({ notes, naming, keyWidth, small }: PianoProps) {
+export function PianoDiagram({ keys, naming, keyWidth, range, small }: PianoProps) {
   const styles = useStyles();
   const { text } = useColors();
-  const keys = pianoKeys(notes).map(({ midi, name }) => ({ midi, name: formatNote(name, naming) }));
-  const drawing = drawPiano(keys, { ...instrumentColors, ink: text }, small);
-  const names = keys.map(({ name }) => name).join(', ');
+  const named = keys.map(({ midi, name }) => ({ midi, name: formatNote(name, naming) }));
+  const drawing = drawPiano(named, { ...instrumentColors, ink: text }, small, range);
+  const names = named.map(({ name }) => name).join(', ');
   return (
     <>
       <Picture drawing={drawing} width={drawing.ratio * 120 * (keyWidth / 28)} label={`Keys from low to high: ${names}`} />

@@ -15,9 +15,9 @@ type Props = {
   chords: readonly PlacedChord[];
   /** With the phone's text scale in it. */
   fontSize: number;
-  /** Called with the name of a chord when it, or the words under it, are tapped. */
-  onChord?: (name: string) => void;
-  /** The names that can be tapped. Marks such as "N.C." are left out. */
+  /** Called with the key of a chord, or else its name, when it or the words under it are tapped. */
+  onChord?: (key: string) => void;
+  /** The keys that can be tapped. Marks such as "N.C." are left out. */
   tappable?: { has: (name: string) => boolean };
   /** Called with the place that was tapped, for editing. Used instead of `onChord`. */
   onPlace?: (place: Place) => void;
@@ -38,8 +38,6 @@ export function SongLine({ text, chords, fontSize, onChord, tappable, onPlace, r
   // A line with only chords, such as an intro, needs no empty row for the words.
   const hasWords = text.trim() !== '' || !hasChords;
   const words = layoutLine(text, chords);
-  // The chord that still sounds at each segment, so that the words after a chord belong to it.
-  const sounding = words.flat().reduce<(string | null)[]>((all, { chord }) => [...all, chord ?? all.at(-1) ?? null], []);
   // Where each segment starts, and which chord it has.
   const order = chords.map((_, i) => i).sort((a, b) => (chords[a]?.at ?? 0) - (chords[b]?.at ?? 0));
   const places: Place[] = [];
@@ -49,13 +47,16 @@ export function SongLine({ text, chords, fontSize, onChord, tappable, onPlace, r
     places.push({ at: letter, chord: segment.chord === null ? null : (order[chordCount++] ?? null) });
     letter += countLetters(segment.text);
   }
+  // The chord that still sounds at each segment, so that the words after a chord belong to it.
+  const sounding = places.reduce<(PlacedChord | null)[]>((all, { chord }) => [...all, (chord === null ? undefined : chords[chord]) ?? all.at(-1) ?? null], []);
   let index = 0;
   return (
     <View style={[styles.line, { paddingRight: fontSize }]}>
       {words.map((word, w) => (
         <View key={w} style={styles.word}>
           {word.map((segment, s) => {
-            const name = sounding[index];
+            const chord = sounding[index];
+            const key = chord?.key ?? chord?.name;
             const place = places[index++];
             const id = place?.chord == null ? undefined : light?.ids[place.chord];
             const lit = light && id !== undefined && <ChordLight id={id} chord={light.chord} style={styles.light} />;
@@ -71,7 +72,7 @@ export function SongLine({ text, chords, fontSize, onChord, tappable, onPlace, r
                   {content}
                 </Pressable>
               );
-            if (!onChord || !name || !tappable?.has(name)) return content;
+            if (!onChord || !chord || !key || !tappable?.has(key)) return content;
             const starts = segment.chord !== null;
             return (
               <Pressable
@@ -79,8 +80,8 @@ export function SongLine({ text, chords, fontSize, onChord, tappable, onPlace, r
                 style={styles.segment}
                 accessible={starts}
                 accessibilityRole={starts ? 'button' : undefined}
-                accessibilityLabel={starts ? `Chord ${name}, ${segment.text.trim() || 'no word'}` : undefined}
-                onPress={() => onChord(name)}>
+                accessibilityLabel={starts ? `Chord ${chord.name}, ${segment.text.trim() || 'no word'}` : undefined}
+                onPress={() => onChord(key)}>
                 {content}
               </Pressable>
             );

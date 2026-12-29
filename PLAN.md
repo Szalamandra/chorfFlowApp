@@ -4,7 +4,7 @@ ChordFlow is a private Android app for writing, practising and printing song she
 
 This plan replaces the earlier drafts in [docs/archive/](docs/archive/). Don't build from those. The rules that apply to every phase are in [CLAUDE.md](CLAUDE.md).
 
-**Status:** Phases 1 to 12 are built and work in the browser preview. Still open are the checks on Android, first on the emulator and then on a phone: songs survive closing and reopening the app (Phase 1), export, uninstall, reinstall and import give identical songs (Phase 2), long accented lines wrap with every chord in place (Phase 3), entering a full song with the phone's keyboard, then force-closing the app, loses at most the last moment of typing (Phase 4), a full song scrolls smoothly to the end without the screen turning off (Phase 5), a multi-page song prints in airplane mode, with page numbers and with no chord separated from its line (Phase 6), an 8-bar riff can be entered, edited, undone and printed (Phase 7), so can an 8-bar piano part for two hands, which also survives a restart (Phase 8), and the app starts without a black screen, updates over an older version, prints and shares without internet permission, and stays readable with a large system font (Phase 9). A chord chart of 16 bars can be entered, edited, undone, practised and printed (Phase 10). Practice follows a song that was tapped along with on the phone, with a repeated chorus and with the repeat skipped (Phase 11). The metronome can be heard, sounds even, stays with the bars of a chart, and lets the music of other apps go on (Phase 12). The two open Phase 0 checks belong to these: wrapping to Phase 3, and to Phase 7 whether a thumb hits the right place on the touch grid. Only a real phone can answer that, and whether the piano keys are easy to hit.
+**Status:** Phases 1 to 13 are built and work in the browser preview. Still open are the checks on Android, first on the emulator and then on a phone: songs survive closing and reopening the app (Phase 1), export, uninstall, reinstall and import give identical songs (Phase 2), long accented lines wrap with every chord in place (Phase 3), entering a full song with the phone's keyboard, then force-closing the app, loses at most the last moment of typing (Phase 4), a full song scrolls smoothly to the end without the screen turning off (Phase 5), a multi-page song prints in airplane mode, with page numbers and with no chord separated from its line (Phase 6), an 8-bar riff can be entered, edited, undone and printed (Phase 7), so can an 8-bar piano part for two hands, which also survives a restart (Phase 8), and the app starts without a black screen, updates over an older version, prints and shares without internet permission, and stays readable with a large system font (Phase 9). A chord chart of 16 bars can be entered, edited, undone, practised and printed (Phase 10). Practice follows a song that was tapped along with on the phone, with a repeated chorus and with the repeat skipped (Phase 11). The metronome can be heard, sounds even, stays with the bars of a chart, and lets the music of other apps go on (Phase 12). An inversion chosen for a chord is still there after a restart, and the panel of a chord is easy to use with a thumb (Phase 13). The two open Phase 0 checks belong to these: wrapping to Phase 3, and to Phase 7 whether a thumb hits the right place on the touch grid. Only a real phone can answer that, and whether the piano keys are easy to hit.
 
 ## Scope
 
@@ -228,7 +228,7 @@ type ChartBlock = {
 - With song details, the artist, capo, BPM and time signature stand under the title, and the song's notes after its last line. Links aren't printed.
 - A line never splits from its chords, and a section name never stands alone at the bottom of a page or column. A section of up to 8 lines stays together if it fits on a page, except the first one, which always starts under the title. A longer one never leaves its first or last line alone, except next to a row of piano notes, which can need a page of its own. A row of a guitar tab never breaks, and counts as three lines. A row of piano notes never breaks, and counts as many lines as it is high. It is made smaller if it would take more than four fifths of the height of a page.
 - A line that looks like a guitar tab, and has no chords on it, is printed in a fixed-width font and never breaks. Tab lines directly below each other stay together. If the longest one doesn't fit the column, all tab lines of that song get smaller.
-- Diagrams stand under the title, or together on the last page. There, each chord name appears once for each instrument, in alphabetical order, larger, and with finger numbers or note names.
+- Diagrams stand under the title, or together on the last page. There, each chord appears once for each instrument, in alphabetical order, larger, and with finger numbers or note names. If the songs of a songbook show different shapes of the same chord, each of them appears once.
 - Paper, layout, columns, text size and the place of the diagrams are remembered for the next PDF.
 - The bottom of each page has the song's title on the left, and the page number with the number of pages on the right. A WebView older than version 131 leaves them out.
 - A file is named after the song and its artist, `Title - Artist.pdf`, or after the songbook. Characters that files or web addresses can't have (`\ / : * ? " < > | # %`) become spaces, spaces at both ends and repeated ones disappear, and so do dots at both ends. The name before `.pdf` is at most 200 bytes long, and is never cut inside a visible character. A name with nothing left becomes `ChordFlow`.
@@ -252,11 +252,34 @@ type ChartBlock = {
 - Every note of the chord must sound. Only a perfect fifth may be missing, and only in chords of four or more notes.
 - With a bass note, the lowest sounding string must play it. A bass note that isn't part of the chord may sound on the lowest string only.
 - If a chord with a bass note has no shape, the app says so, and offers the same chord without the bass note, labelled as such.
-- Shapes keep the order of the library, which starts with the most common one. The same shape is never listed twice.
+- A shape can also come from a listed one by muting one or two of its lowest strings, if at least four strings still sound and the lowest note is then a different one. The fingers stay as listed, and every note is checked like those of a listed shape.
+- The usual shape of a chord has its root at the bottom. If there is none, the next note of the chord that has a shape takes its place, and the app names that note.
+- With the root at the bottom, shapes keep the order of the library, which starts with the most common one, and a muted shape stands where its listed shape stands. Shapes that are listed under another chord with the same notes come last.
+- With another lowest note, shapes that are listed under exactly that name, such as D/F#, come first, then the others listed under that chord, then those listed under other chords, and then the muted ones.
+- The same shape is never listed twice.
 
 **Piano keys**
 - The keyboard shows which notes belong to the chord. It doesn't claim to be a fingering.
-- The notes go upwards from the root. A bass note is added below them.
+- The notes go upwards from the root in their order, each on the next key that plays it. With another lowest note, all others stand on the nearest keys above it. A bass note is added below them.
+
+**Inversions**
+- Any note of a chord can be chosen as its lowest one, separately for guitar and piano. What was seen last is remembered.
+- The choice belongs to the chord as it is stored in the song. It is kept as the distance from the root, so it moves along when the song is transposed. The same chord with a sharp or a flat name, such as G# and Ab, has the same choice.
+- A choice that isn't a note of the chord doesn't count. A damaged guitar shape is left out, and the lowest note stays.
+- A guitar shape that was chosen counts only for the chord it plays. In another key, the first shape with the same lowest note is shown, or the usual shape if there is none.
+- A chord that is written with a bass note keeps it. Only its guitar shape can be chosen.
+- Choices are view settings. They never change the song, and every backup has them.
+- With "Lowest notes in chord names", which is off at first, a chord whose shown lowest note isn't its root gets that note added to its name, such as C/E. This counts for the names above the words, in charts and on diagrams, on the song page, in practice mode and in a PDF. The editor always shows the names as they are stored.
+- A tap on a chord always opens the chord that is stored there, also when two chords have the same name on the screen.
+
+**Chords close together**
+- A switch for the Piano side, off at first. Each chord gets one position for the whole song, so that the hand moves as little as possible from chord to chord, in the order in which they are written.
+- The movement between two chords is the number of keys that the fingers move, black and white. The notes of both chords are matched from low to high so that the sum is as small as possible. A note that only one of them has doesn't count. Chords whose notes aren't known are passed over.
+- The first chord whose notes are known has its root at the bottom, or the lowest note that was chosen for it. The others stand at most seven keys higher or lower than it, measured at their lowest notes. A chosen lowest note always stays.
+- A written bass note stands below the chord, on the nearest key. It is for the other hand and doesn't count.
+- With up to eight different chords, no other combination has less movement. With more, the app searches from many starting points, and at least no single chord could stand better.
+- All keyboards of the song show the same part of the piano. A written bass note below that part makes only its own keyboard longer.
+- It is a suggestion for reading, not a fingering.
 
 **Tight chords**
 - A chord may hang over following letters that have no chord. A gap opens only when it would collide with the next chord.
@@ -619,6 +642,18 @@ The rules are under **Metronome** in the song model.
 
 **Done when** you can find the speed of a song by tapping, keep it, and practise a chart with a click that stays with its bars.
 
+### Phase 13: Chord inversions
+
+- Choose the lowest note of a chord in its panel, for guitar and piano. The song remembers it, and its diagrams and PDFs show it.
+- A switch adds these lowest notes to the chord names, such as C/E
+- More guitar shapes, by muting the lowest strings of listed ones. The usual shape has its root at the bottom.
+- A switch puts the piano chords of a song close together
+- Version 1.4.0
+
+The rules are under **Guitar shapes**, **Piano keys**, **Inversions** and **Chords close together** in the song model.
+
+**Done when** you can choose an inversion on guitar and piano, find it again after a restart, see it in the diagrams, in the PDF and, with the switch on, above the words, and practise a song with its piano chords close together.
+
 ## Technical choices
 
 | Need | Choice |
@@ -648,7 +683,7 @@ The rules are under **Metronome** in the song model.
 
 In this order, one at a time:
 
-1. **Small extras:** chord inversions, sheet music notation, and password-protected backups.
+1. **Small extras:** sheet music notation and password-protected backups.
 2. **Optional sync.** Whole songs only. If two devices changed the same song, keep both copies. The app stays fully usable without an account, and nothing uploads without being asked. Sync doesn't replace backups, because deletions sync too. Choose the service then.
 3. **AI, starting with one real feature:** chord suggestions for lyrics you supply. These are creative suggestions, not the original recording's chords.
 4. **Audio analysis** of files you supply: key, tempo and chord drafts first, then note drafts. Try Basic Pitch (Apache-2.0) for notes. Essentia.js is AGPL-3.0 and its npm package was last updated in 2022, so check both points before relying on it.
@@ -673,7 +708,7 @@ Rules for AI features:
 | Firebase accounts and sync in V1 | Moved to After V1 |
 | Activity logs | No use in a single-user app |
 | Backup checksum and ZIP format | A cut-off JSON file fails to parse, and every song is validated on import |
-| Placeholders for notation, inversions, metronome, audio upload and listening | Features appear when they work |
+| Placeholders for notation, audio upload and listening | Features appear when they work |
 | Timestamps and confidence markers as view layers | V1 has no timing or AI data to show |
 | Mock AI services, capability registry and model-management screen | Nothing to manage until a real AI feature exists |
 | Welcome screen with sign-in | There are no accounts in V1. It can come back together with sync. |

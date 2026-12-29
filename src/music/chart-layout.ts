@@ -8,11 +8,15 @@ import { escapeXml } from './escape';
 import { splitLetters } from './graphemes';
 
 /** A chart with the names of its chords as they are shown. */
-export type NamedChart = { id: string; timeSignature: TimeSignature; measures: { id: string; chords: { id: string; tick: number; name: string }[] }[] };
+export type NamedChart = { id: string; timeSignature: TimeSignature; measures: { id: string; chords: ({ id: string; tick: number } & ChordName)[] }[] };
 
-type RowChord = {
-  id: string;
+export type ChordName = {
   name: string;
+  /** What a tap on it opens, where that isn't the name on the screen. */
+  key?: string;
+};
+type RowChord = ChordName & {
+  id: string;
   /** The left end of the name, and the room that it takes. */
   x: number;
   width: number;
@@ -65,7 +69,7 @@ const SPARE = 1.03;
 
 const nameWidth = (name: string) => splitLetters(name).reduce((sum, letter) => sum + (LETTERS.find(([letters]) => letters.test(letter.normalize('NFD')[0] ?? ''))?.[1] ?? WIDEST), 0) * SPARE;
 
-type Name = { id: string; tick: number; name: string; beat: string | null; width: number };
+type Name = ChordName & { id: string; tick: number; beat: string | null; width: number };
 
 function measureNames({ chords }: NamedChart['measures'][number], timeSignature: TimeSignature): Name[] {
   const between = chords.some(({ tick }) => !isOnBeat(tick, timeSignature));
@@ -114,7 +118,7 @@ export function layoutChart({ id, timeSignature, measures }: NamedChart, width: 
         x,
         width: barWidth,
         repeats: bar.names.length === 0 && first >= 0 && index > first,
-        chords: bar.names.map((name, n) => ({ id: name.id, name: name.name, x: x + (PAD + (places[n] ?? 0)) * own, width: name.width * own, beat: name.beat })),
+        chords: bar.names.map((name, n) => ({ id: name.id, name: name.name, ...(name.key ? { key: name.key } : {}), x: x + (PAD + (places[n] ?? 0)) * own, width: name.width * own, beat: name.beat })),
       };
     });
     const beats = bars.some(({ chords }) => chords.some(({ beat }) => beat !== null));

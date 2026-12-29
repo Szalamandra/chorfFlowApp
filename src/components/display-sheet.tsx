@@ -5,6 +5,7 @@ import type { Parts } from '@/song/view';
 import { themed } from '@/theme';
 
 import { ChoiceRow } from './choice-row';
+import { InversionSwitches } from './inversion-switches';
 import { SwitchRow, TextSizeRow } from './setting-rows';
 import { Sheet } from './sheet';
 
@@ -55,6 +56,7 @@ export function DisplaySheet({ view, parts, onChange, countdown, onClose }: Prop
       {LAYERS.filter(([layer]) => offered(layer)).map(([layer, label]) => (
         <SwitchRow key={layer} label={label} value={layers[layer]} onChange={(on) => onChange({ ...view, layers: { ...layers, [layer]: on } })} />
       ))}
+      <InversionSwitches view={view} onChange={onChange} />
     </Sheet>
   );
 }

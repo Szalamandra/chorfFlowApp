@@ -67,6 +67,35 @@ const timingSchema = z
   })
   .refine(({ taps, end }) => taps.some(({ line }) => line !== undefined) && [...taps.map(({ at }) => at), end].every((at, i, all) => at >= (all[i - 1] ?? 0)));
 
+/** The lowest note chosen for a chord. See "Inversions" in PLAN.md. */
+const inversionSchema = z.object({
+  /** In half tones above the root. */
+  lowest: z.number().int().min(0).max(11),
+  /** The guitar shape, from the lowest string to the highest. */
+  frets: z.array(z.number().int().min(0).max(24).nullable()).length(6).optional().catch(undefined),
+});
+/** By the names from `chordKey`. A damaged choice is left out on its own. */
+const choicesSchema = z
+  .record(z.string(), z.unknown())
+  .catch({})
+  .transform((all) =>
+    Object.fromEntries(
+      Object.entries(all).flatMap(([key, value]) => {
+        const read = inversionSchema.safeParse(value);
+        return read.success ? [[key, read.data]] : [];
+      }),
+    ),
+  );
+
+const inversionsSchema = z.object({
+  guitar: choicesSchema,
+  piano: choicesSchema,
+  /** Adds the lowest note to the names of the chords, as in C/E. */
+  inNames: z.boolean().catch(false),
+  /** Puts the piano chords of the song close together. */
+  close: z.boolean().catch(false),
+});
+
 const practiceSchema = z.object({
   fontSize: z.number().min(12).max(60).catch(26),
   /** How long the song takes to scroll through, or null while the app estimates it. */
@@ -87,6 +116,7 @@ export const songViewPrefsSchema = z.object({
   fontSize: z.number().min(12).max(60).catch(20),
   instrument: z.enum(['guitar', 'piano']).catch('guitar'),
   layers: layersSchema.catch(layersSchema.parse({})),
+  inversions: inversionsSchema.catch(inversionsSchema.parse({})),
   practice: practiceSchema.catch(practiceSchema.parse({})),
 });
 
@@ -95,6 +125,8 @@ export type PdfPrefs = AppPrefs['pdf'];
 export type SongbookPrefs = AppPrefs['songbook'];
 export type SongViewPrefs = z.infer<typeof songViewPrefsSchema>;
 export type Layers = SongViewPrefs['layers'];
+export type Inversion = z.infer<typeof inversionSchema>;
+export type Inversions = SongViewPrefs['inversions'];
 export type PracticePrefs = SongViewPrefs['practice'];
 export type Instrument = SongViewPrefs['instrument'];
 

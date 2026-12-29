@@ -82,10 +82,10 @@ function Tapping({ song, view }: { song: SongDoc; view: SongViewPrefs }) {
   const textScale = useTextScale();
   const { settings } = useSettings();
   const { chordNaming: naming, lights } = settings;
-  const { layers, transpose, instrument, practice } = view;
+  const { layers, transpose, instrument, inversions, practice } = view;
   const old = practice.timing;
 
-  const shown = useMemo(() => showSong(song, { layers, transpose, instrument }, naming), [song, layers, transpose, instrument, naming]);
+  const shown = useMemo(() => showSong(song, { layers, transpose, instrument, inversions }, naming), [song, layers, transpose, instrument, inversions, naming]);
   const chordIds = useMemo(() => chordIdsOf(song), [song]);
   const withChords = lights === 'chords' && layers.chords;
   const { steps, names, parts, starts } = useMemo(() => {

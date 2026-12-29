@@ -35,6 +35,7 @@ const view = (layers: Partial<Layers> = {}, transpose = 0, instrument: Instrumen
   layers: { ...DEFAULT_VIEW.layers, ...layers },
   transpose,
   instrument,
+  inversions: DEFAULT_VIEW.inversions,
 });
 
 const at = (position: number, name: string) => ({ at: position, name });
@@ -200,8 +201,8 @@ describe('showSong: transpose, capo and naming', () => {
   test('chords lists each chord once by its shown name, without text marks', () => {
     const { chords } = showSong(song, view({}, 2), 'english');
     expect([...chords.keys()].sort()).toEqual(['A', 'E', 'E/G#', 'F#m']);
-    expect(chords.get('A')).toEqual({ stored: { root: 'G', suffix: '' }, shown: { root: 'A', suffix: '' } });
-    expect(chords.get('E/G#')).toEqual({
+    expect(chords.get('A')).toMatchObject({ stored: { root: 'G', suffix: '' }, shown: { root: 'A', suffix: '' } });
+    expect(chords.get('E/G#')).toMatchObject({
       stored: { root: 'D', suffix: '', bass: 'F#' },
       shown: { root: 'E', suffix: '', bass: 'G#' },
     });
@@ -215,7 +216,7 @@ describe('showSong: transpose, capo and naming', () => {
     };
     const { chords } = showSong(doc, view(), 'hungarian');
     expect([...chords.keys()]).toEqual(['H7']);
-    expect(chords.get('H7')).toEqual({ stored: b7, shown: b7 });
+    expect(chords.get('H7')).toMatchObject({ stored: b7, shown: b7 });
   });
 
   test('the layers do not matter for chords', () => {

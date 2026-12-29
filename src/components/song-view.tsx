@@ -44,14 +44,14 @@ export function SongView({ song, view, naming, first, onChord, onStart }: Props)
   const [width, setWidth] = useState(useWindowDimensions().width - 32);
   const typedSize = typedTabSize(sections, fontSize, width);
   const empty = whyEmpty(song, shown, view);
-  const open = (name: string) => {
-    const chord = chords.get(name);
+  const open = (key: string) => {
+    const chord = chords.get(key);
     if (chord) onChord?.(chord.stored);
   };
 
   return (
     <View style={styles.song} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
-      <SongHead song={song} view={view} chords={chords} naming={naming} onChord={onChord} />
+      <SongHead song={song} view={view} shown={shown} naming={naming} onChord={onChord} />
       {shown.tabsInOwnKey && <Note>{TABS_IN_OWN_KEY}</Note>}
 
       {firstLines(sections, 'lines', first).map(({ id, label, lines }) => (

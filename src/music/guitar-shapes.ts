@@ -3,7 +3,7 @@ import library from '@tombatossals/chords-db/lib/guitar.json';
 
 import type { Chord } from '@/song/schema';
 
-import { chordNotes } from './chord-notes';
+import { chordNotes, type ChordNotes } from './chord-notes';
 import { pitchOf } from './transpose';
 
 /** Six strings, the lowest (E) first. */
@@ -16,57 +16,88 @@ export type GuitarShape = {
   barres: number[];
 };
 
-type Listed = { root: number; withBass: boolean; shape: GuitarShape; pitches: number[] };
+/** `bass` is the lowest note in the name that the library gives the shape. */
+type Listed = { root: number; bass: number | undefined; muted: boolean; shape: GuitarShape; pitches: number[] };
 
 const OPEN_STRINGS = [40, 45, 50, 55, 59, 64];
+const MOST_MUTED = 2;
+const FEWEST_STRINGS = 4;
+
+const pitchesOf = (frets: GuitarShape['frets']) => frets.flatMap((fret, i) => (fret === null ? [] : [((OPEN_STRINGS[i] ?? 0) + fret) % 12]));
+
+/** The same shape with one or two of its lowest strings muted, where that gives another lowest note. */
+function mute(listed: Listed): Listed[] {
+  const strings = listed.shape.frets.flatMap((fret, i) => (fret === null ? [] : [i]));
+  return Array.from({ length: Math.min(MOST_MUTED, strings.length - FEWEST_STRINGS) }, (_, i) => {
+    const first = strings[i + 1] ?? 0;
+    const frets = listed.shape.frets.map((fret, string) => (string < first ? null : fret));
+    return {
+      ...listed,
+      muted: true,
+      shape: { frets, fingers: listed.shape.fingers.map((finger, string) => (string < first ? null : finger)), barres: listed.shape.barres.filter((fret) => frets.includes(fret)) },
+      pitches: pitchesOf(frets),
+    };
+  }).filter(({ pitches }) => pitches[0] !== listed.pitches[0]);
+}
 
 function readLibrary(): Listed[] {
   return Object.entries(library.chords).flatMap(([name, chords]) =>
     chords.flatMap(({ suffix, positions }) =>
-      positions.map(({ frets, fingers, baseFret, barres }) => {
+      positions.flatMap(({ frets, fingers, baseFret, barres }) => {
         const real = (fret: number) => (fret === 0 ? 0 : fret + baseFret - 1);
         const played = frets.map((fret) => (fret < 0 ? null : real(fret)));
-        return {
+        const bass = suffix.split('/')[1];
+        const shape: Listed = {
           root: pitchOf(name.replace('sharp', '#')),
-          withBass: suffix.includes('/'),
+          bass: bass ? pitchOf(bass) : undefined,
+          muted: false,
           shape: { frets: played, fingers: played.map((fret, i) => (fret ? fingers[i] || null : null)), barres: barres.map(real) },
-          pitches: played.flatMap((fret, i) => (fret === null ? [] : [((OPEN_STRINGS[i] ?? 0) + fret) % 12])),
+          pitches: pitchesOf(played),
         };
+        return [shape, ...mute(shape)];
       }),
     ),
   );
 }
 
 let listed: Listed[] | undefined;
+const found = new Map<string, GuitarShape[]>();
 
-/** All shapes in the library that really play this chord, the most common first. The library's own labels aren't trusted. */
-export function guitarShapes(chord: Chord): GuitarShape[] {
+/** All shapes that really play this chord with this lowest note, the usual one first. The library's own labels aren't trusted. */
+function findShapes(root: number, { notes }: ChordNotes, lowest: number): GuitarShape[] {
+  listed ??= readLibrary();
+  const tones = notes.map(pitchOf);
+  // An altered fifth, as in C7b5, is what makes the chord, so only a perfect one may be missing.
+  const fifth = tones.length > 3 ? (root + 7) % 12 : undefined;
+  const fits = ({ pitches: [first, ...others] }: Listed) =>
+    // The lowest note may be outside the chord, but then only the lowest string plays it.
+    first === lowest && others.every((pitch) => tones.includes(pitch)) && tones.every((tone) => tone === fifth || tone === first || others.includes(tone));
+
+  const rank = (shape: Listed) => {
+    const own = shape.root === root ? 0 : 1;
+    if (lowest === root) return own;
+    return shape.muted ? 3 + own : own === 0 && shape.bass === lowest ? 0 : 1 + own;
+  };
+  const seen = new Set<string>();
+  return listed
+    .filter(fits)
+    .sort((a, b) => rank(a) - rank(b))
+    .flatMap(({ shape }) => {
+      const id = shape.frets.join();
+      if (seen.has(id)) return [];
+      seen.add(id);
+      return [shape];
+    });
+}
+
+/** The shapes of a chord with its bass note at the bottom, or without one with `lowest`, or else its root. */
+export function guitarShapes(chord: Chord, lowest?: string): GuitarShape[] {
   const known = chordNotes(chord);
   if (!known || 'text' in chord) return [];
-  listed ??= readLibrary();
-
   const root = pitchOf(chord.root);
-  const notes = known.notes.map(pitchOf);
-  const bass = known.bass === undefined ? undefined : pitchOf(known.bass);
-  // An altered fifth, as in C7b5, is what makes the chord, so only a perfect one may be missing.
-  const fifth = notes.length > 3 ? (root + 7) % 12 : undefined;
-
-  const fits = ({ root: listedRoot, withBass, pitches }: Listed) => {
-    const [lowest, ...others] = pitches;
-    if (bass === undefined ? listedRoot !== root || withBass : lowest !== bass) return false;
-    const sounding = bass === undefined ? pitches : others;
-    // The bass note may be outside the chord, but then only the lowest string plays it.
-    if (!sounding.every((pitch) => notes.includes(pitch))) return false;
-    return notes.every((note) => note === fifth || pitches.includes(note));
-  };
-
-  const seen = new Set<string>();
-  const found = listed.filter((entry) => {
-    const id = entry.shape.frets.join();
-    if (!fits(entry) || seen.has(id)) return false;
-    seen.add(id);
-    return true;
-  });
-  // For a chord with a bass note, the shapes listed under its own root come first.
-  return found.sort((a, b) => Number(b.root === root) - Number(a.root === root)).map(({ shape }) => shape);
+  const bottom = pitchOf(known.bass ?? lowest ?? chord.root);
+  const key = [root, bottom, ...known.notes.map(pitchOf)].join();
+  const shapes = found.get(key) ?? findShapes(root, known, bottom);
+  found.set(key, shapes);
+  return shapes;
 }

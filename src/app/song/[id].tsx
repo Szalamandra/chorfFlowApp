@@ -13,7 +13,7 @@ import { SongWaiting } from '@/components/problem';
 import { Sheet } from '@/components/sheet';
 import { SongView } from '@/components/song-view';
 import { useGrowing } from '@/components/use-growing';
-import { formatKey } from '@/music/chord';
+import { formatChord, formatKey } from '@/music/chord';
 import { createTransposer, formatTones } from '@/music/transpose';
 import { notSaved } from '@/problem';
 import type { SongViewPrefs } from '@/settings/prefs';
@@ -66,7 +66,10 @@ export default function SongScreen() {
   const parts = partsOf(song);
   /** A song with only tabs or piano notes has nothing for the views to choose from. */
   const hasLines = song.sections.some(({ blocks }) => blocks.some(({ type }) => type === 'lyric' || type === 'chart')) || !(parts.tabs || parts.piano);
-  const canPractise = showSong(song, view, naming).sections.some(({ lines }) => lines.length > 0);
+  const { sections, chords, pianoRange } = showSong(song, view, naming);
+  const canPractise = sections.some(({ lines }) => lines.length > 0);
+
+  const openChord = open?.panel === 'chord' ? chords.get(formatChord(shown.chord(open.chord), naming)) : undefined;
 
   const edit = () => router.push({ pathname: '/edit/[id]', params: { id } });
 
@@ -133,16 +136,7 @@ export default function SongScreen() {
       )}
 
       {open?.panel === 'display' && <DisplaySheet view={view} parts={parts} onChange={changeView} onClose={() => setOpen(null)} />}
-      {open?.panel === 'chord' && (
-        <ChordSheet
-          chord={shown.chord(open.chord)}
-          naming={naming}
-          instrument={instrument}
-          capo={capo}
-          onInstrument={(next) => changeView({ ...view, instrument: next })}
-          onClose={() => setOpen(null)}
-        />
-      )}
+      {openChord && <ChordSheet chord={openChord} range={pianoRange} view={view} naming={naming} capo={capo} onChange={changeView} onClose={() => setOpen(null)} />}
       {open?.panel === 'edit' && (
         <Sheet title="Edit" onClose={() => setOpen(null)}>
           <Button

@@ -83,14 +83,21 @@ export function describeShape({ frets }: GuitarShape): string {
   return `Strings from low to high: ${frets.map((fret) => (fret === null ? 'muted' : fret === 0 ? 'open' : `fret ${fret}`)).join(', ')}`;
 }
 
-type PianoKey = { midi: number; name: string };
+export type PianoKey = { midi: number; name: string };
+/** The first and the last key that a keyboard has to show. */
+export type PianoRange = { from: number; to: number };
 
-/** The notes of a chord as keys, going upwards from the root, with a bass note below them. */
-export function pianoKeys({ notes, bass }: ChordNotes): PianoKey[] {
+/** How far it is from one pitch up to the next key that plays another one, from 0 to 11. */
+const upTo = (from: number, to: number) => (((to - from) % 12) + 12) % 12;
+
+/** The notes of a chord as keys, going upwards from the root or from `lowest`, with a bass note below them. */
+export function pianoKeys({ notes, bass }: ChordNotes, lowest = notes[0]): PianoKey[] {
+  const start = pitchOf(lowest ?? 'C');
+  const above = notes.toSorted((a, b) => upTo(start, pitchOf(a)) - upTo(start, pitchOf(b)));
   let last = bass === undefined ? 59 : 47;
-  return [...(bass === undefined ? [] : [bass]), ...notes].map((name) => {
+  return [...(bass === undefined ? [] : [bass]), ...(lowest === notes[0] ? notes : above)].map((name) => {
     // The first key above the last one that plays this note.
-    last += 1 + ((((pitchOf(name) - last - 1) % 12) + 12) % 12);
+    last += 1 + upTo(last + 1, pitchOf(name));
     return { midi: last, name };
   });
 }
@@ -100,11 +107,13 @@ const BLACK = 18;
 const WHITE_HEIGHT = 118;
 const BLACK_HEIGHT = 74;
 
-/** `small` leaves out the names on the keys, which would be too tiny to read. */
-export function drawPiano(keys: readonly PianoKey[], colors: DiagramColors, small = false): Drawing {
+export const rangeOf = (keys: readonly PianoKey[]): PianoRange => ({ from: Math.min(...keys.map(({ midi }) => midi)), to: Math.max(...keys.map(({ midi }) => midi)) });
+
+/** Shows at least `range`. `small` leaves out the names on the keys, which would be too tiny to read. */
+export function drawPiano(keys: readonly PianoKey[], colors: DiagramColors, small = false, range?: PianoRange): Drawing {
+  const own = rangeOf(keys);
+  let [from, to] = [Math.min(own.from, range?.from ?? own.from), Math.max(own.to, range?.to ?? own.to)];
   // Keyboards look complete when they begin with C or F and end with E or B.
-  let from = Math.min(...keys.map(({ midi }) => midi));
-  let to = Math.max(...keys.map(({ midi }) => midi));
   while (![0, 5].includes(from % 12)) from--;
   while (![4, 11].includes(to % 12)) to++;
 

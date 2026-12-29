@@ -88,8 +88,8 @@ function Practice({ song, view, problem, onView, onBpm }: Props) {
   const [buttons, setButtons] = useState(0);
   const [panel, setPanel] = useState<'display' | 'length' | 'click' | null>(null);
 
-  const { layers, transpose, instrument, practice } = view;
-  const shown = useMemo(() => showSong(song, { layers, transpose, instrument }, naming), [song, layers, transpose, instrument, naming]);
+  const { layers, transpose, instrument, inversions, practice } = view;
+  const shown = useMemo(() => showSong(song, { layers, transpose, instrument, inversions }, naming), [song, layers, transpose, instrument, inversions, naming]);
   const clock = useMemo(() => songClock(song, shown.sections, practice, repeats), [song, shown, practice, repeats]);
   const { length, estimated } = clock;
   const chordIds = useMemo(() => chordIdsOf(song), [song]);
@@ -182,7 +182,7 @@ function Practice({ song, view, problem, onView, onBpm }: Props) {
             bpm={song.meta.bpm}
             head={
               <>
-                <SongHead song={song} view={view} chords={shown.chords} naming={naming} hideTitle={titleFits} />
+                <SongHead song={song} view={view} shown={shown} naming={naming} hideTitle={titleFits} />
                 {shown.tabsInOwnKey && <Note>{TABS_IN_OWN_KEY}</Note>}
               </>
             }

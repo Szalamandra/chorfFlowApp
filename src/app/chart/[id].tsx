@@ -56,7 +56,7 @@ function ChartEditor({ song, chart, shift }: { song: SongDoc; chart: ChartBlock;
 
   const accidentals = chooseAccidentals(song.meta.key, shift, chordsOf(song));
   const chordStyle: ChordStyle = { shift, accidentals, naming };
-  const rows = width > 0 ? layoutChart(nameChart(chart, (chord) => chordName(chord, chordStyle)), width, fontSize * CHART_SCALE) : [];
+  const rows = width > 0 ? layoutChart(nameChart(chart, (chord) => ({ name: chordName(chord, chordStyle) })), width, fontSize * CHART_SCALE) : [];
 
   // Undo can take away the chosen bar.
   const barIndex = measures.findIndex(({ id }) => id === chosen?.barId);

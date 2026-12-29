@@ -45,6 +45,7 @@ What to try there, because only a hand and a music stand can tell:
 - Tap along with a song that you play on another device. Does practice then keep up with it, and is the jump back to a repeated chorus easy to follow?
 - Is the metronome loud enough, does the click feel even, and does it come together with its light and with the bars of a chart? Try the phone's speaker, and your headphones. Headphones without a cable play every sound a little late.
 - Does music from another app go on while the metronome runs?
+- Are the chosen chord shapes easy to grip? Some come from a listed shape with its lowest strings muted, and only a hand can tell whether that works.
 - Does everything still fit with the font size that you use on the phone?
 
 ## How the APK build works

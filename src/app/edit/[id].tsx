@@ -400,7 +400,7 @@ type ChartPartProps = Omit<ComponentProps<typeof ChartRows>, 'chart'> & { stored
 
 /** A chart with its chords as they are named on the screen. */
 function ChartPart({ stored, shift, accidentals, naming, ...drawn }: ChartPartProps) {
-  const chart = useMemo(() => nameChart(stored, (chord) => chordName(chord, { shift, accidentals, naming })), [stored, shift, accidentals, naming]);
+  const chart = useMemo(() => nameChart(stored, (chord) => ({ name: chordName(chord, { shift, accidentals, naming }) })), [stored, shift, accidentals, naming]);
   return <ChartRows chart={chart} {...drawn} />;
 }
 

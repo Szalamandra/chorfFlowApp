@@ -2,18 +2,16 @@
 // Android prints it without running any script, so everything here has to work with HTML and CSS alone.
 import { drawChartRow, layoutChart, type NamedChart } from '@/music/chart-layout';
 import { formatKey, formatNote, type ChordNaming } from '@/music/chord';
-import { chordNotes } from '@/music/chord-notes';
-import { drawGuitar, drawPiano, pianoKeys } from '@/music/diagrams';
+import { drawGuitar, drawPiano, type PianoRange } from '@/music/diagrams';
 import { escapeXml as html } from '@/music/escape';
-import { guitarShapes } from '@/music/guitar-shapes';
 import { CHORD_SCALE, layoutLine } from '@/music/layout';
 import { noteName } from '@/music/note-names';
 import { drawPianoRow, isForTwoHands, layoutPiano } from '@/music/piano-layout';
 import { drawTabRow, layoutTab } from '@/music/tab-layout';
 import { stringNames, tuningNote } from '@/music/tunings';
 import type { Instrument, PdfPrefs } from '@/settings/prefs';
-import type { Chord, SongDoc, TabBlock } from '@/song/schema';
-import { shownItems, showSong, songFacts, TABS_IN_OWN_KEY, typedTabSize, type ShownLine, type ShownPiano, type ShownSection, type ShownSong } from '@/song/shown';
+import type { SongDoc, TabBlock } from '@/song/schema';
+import { lowestToTell, shownItems, showSong, songFacts, TABS_IN_OWN_KEY, typedTabSize, type ShownChord, type ShownLine, type ShownPiano, type ShownSection, type ShownSong } from '@/song/shown';
 import { partsOf } from '@/song/view';
 import { paper, paperChart, paperGuitar, paperNotes, paperPiano, paperTab } from '@/theme/colors';
 
@@ -118,17 +116,19 @@ function sectionLines(lines: ShownSection['lines'], request: PdfRequest, column:
   return { html: parts.map((part) => part.html).join('\n'), lines: parts.reduce((sum, part) => sum + part.lines, 0) };
 }
 
-function chordCard(name: string, chord: Chord, instrument: Instrument, naming: ChordNaming, large: boolean): string {
-  const card = (content: string) => `<div class="card${large ? ' large' : ''}"><b>${html(name)}</b>${content}</div>`;
+function chordCard(chord: ShownChord, range: PianoRange | undefined, instrument: Instrument, naming: ChordNaming, large: boolean): string {
+  const card = (content: string) => `<div class="card${large ? ' large' : ''}"><b>${html(chord.name)}</b>${content}</div>`;
   const picture = (svg: string, width: number) => svg.replace('<svg ', `<svg style="width:${width.toFixed(1)}pt" `);
   if (instrument === 'guitar') {
-    const shape = guitarShapes(chord)[0];
-    return card(shape ? picture(drawGuitar(shape, paperGuitar, !large).svg, large ? 92 : 58) : '<small>No checked shape</small>');
+    const { guitar } = chord.voicing();
+    const shape = guitar?.shapes[guitar.index];
+    const lowest = lowestToTell(chord, naming);
+    return card(shape ? picture(drawGuitar(shape, paperGuitar, !large).svg, large ? 92 : 58) + (lowest ? `<small>${html(lowest)}</small>` : '') : '<small>No checked shape</small>');
   }
-  const notes = chordNotes(chord);
-  if (!notes) return card('<small>Notes not known</small>');
-  const keys = pianoKeys(notes).map(({ midi, name: note }) => ({ midi, name: formatNote(note, naming) }));
-  const { svg, ratio } = drawPiano(keys, { ...paperPiano }, !large);
+  const { piano } = chord.voicing();
+  if (!piano) return card('<small>Notes not known</small>');
+  const keys = piano.map(({ midi, name: note }) => ({ midi, name: formatNote(note, naming) }));
+  const { svg, ratio } = drawPiano(keys, { ...paperPiano }, !large, range);
   return card(picture(svg, ratio * (large ? 62 : 40)) + (large ? '' : `<small>${html(keys.map(({ name: note }) => note).join(', '))}</small>`));
 }
 
@@ -152,7 +152,7 @@ function songPages({ song, view, shown, number }: Prepared, index: number, reque
     const name = label === null ? '' : `<h2>${html(label)}</h2>`;
     return `<section${keep ? ' class="keep"' : ''}>${name}${printed.html}</section>`;
   });
-  const cards = choice.diagrams === 'top' ? [...shown.chords].map(([name, chord]) => chordCard(name, chord.shown, view.instrument, naming, false)) : [];
+  const cards = choice.diagrams === 'top' ? [...shown.chords.values()].map((chord) => chordCard(chord, shown.pianoRange, view.instrument, naming, false)) : [];
 
   return `<article style="page: song${index}">
 <header>${logo ? '<div class="logo"></div>' : ''}<h1>${number === null ? '' : `${number}. `}${html(title)}</h1>
@@ -178,12 +178,18 @@ function contents(book: string, songs: readonly PrintedSong[]): string {
 /** Every chord once for each instrument, for looking up while playing. */
 function lastPage(songs: readonly Prepared[], naming: ChordNaming): string {
   const groups = (['guitar', 'piano'] as const).flatMap((instrument) => {
-    const chords = new Map(songs.filter(({ view }) => view.instrument === instrument).flatMap(({ shown }) => [...shown.chords]));
-    if (chords.size === 0) return [];
-    const cards = [...chords]
-      .sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))
-      .map(([name, chord]) => chordCard(name, chord.shown, instrument, naming, true));
-    return [`<h2>${instrument === 'guitar' ? 'Guitar chords' : 'Piano chords'}</h2><div class="cards">${cards.join('')}</div>`];
+    const cards = new Map<string, { name: string; card: string }>();
+    for (const { shown } of songs.filter(({ view }) => view.instrument === instrument)) {
+      for (const chord of shown.chords.values()) {
+        const { guitar, piano } = chord.voicing();
+        // Songs can show the same chord in different ways. What looks the same appears once.
+        const id = JSON.stringify([chord.name, guitar?.shapes[guitar.index]?.frets, piano?.map(({ name }) => name)]);
+        if (!cards.has(id)) cards.set(id, { name: chord.name, card: chordCard(chord, shown.pianoRange, instrument, naming, true) });
+      }
+    }
+    if (cards.size === 0) return [];
+    const sorted = [...cards.values()].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })).map(({ card }) => card);
+    return [`<h2>${instrument === 'guitar' ? 'Guitar chords' : 'Piano chords'}</h2><div class="cards">${sorted.join('')}</div>`];
   });
   return groups.length > 0 ? `<article style="page: chords">${groups.join('')}</article>` : '';
 }

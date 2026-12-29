@@ -5,7 +5,12 @@ import { splitLetters } from './graphemes';
 /** The size of chord names, compared with the lyrics. */
 export const CHORD_SCALE = 0.8;
 
-export type PlacedChord = { at: number; name: string };
+export type PlacedChord = {
+  at: number;
+  name: string;
+  /** What a tap on it opens, where that isn't the name on the screen. */
+  key?: string;
+};
 
 export type Segment = {
   chord: string | null;

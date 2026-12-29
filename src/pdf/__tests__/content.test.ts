@@ -11,6 +11,7 @@ const view = (layers: Partial<Layers> = {}, instrument: Instrument = 'guitar', t
   layers: { ...DEFAULT_VIEW.layers, ...layers },
   transpose,
   instrument,
+  inversions: DEFAULT_VIEW.inversions,
 });
 
 const choice = (more: Partial<PdfChoice> = {}): PdfChoice => ({ content: 'screen', details: true, labels: true, tabs: true, piano: true, diagrams: 'off', ...more });
@@ -44,6 +45,7 @@ describe('printedView', () => {
       },
       transpose: -4,
       instrument: FOR[content] ?? instrument,
+      inversions: screen.inversions,
       ...(content === 'full' ? { everyPart: true } : {}),
     });
     expect(screen).toEqual(before);

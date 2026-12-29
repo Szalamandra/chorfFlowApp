@@ -528,7 +528,7 @@ describe('showing a chart', () => {
   test('its chords are in the map for the diagrams, each once, without text marks', () => {
     const { chords } = showSong(chartSong(['G', 'D/F#', 'N.C.', 'G']), view({}, 2), 'english');
     expect([...chords.keys()].sort()).toEqual(['A', 'E/G#']);
-    expect(chords.get('A')).toEqual({ stored: chord('G'), shown: chord('A') });
+    expect(chords.get('A')).toMatchObject({ stored: chord('G'), shown: chord('A') });
   });
 
   test.each(['guitar', 'piano'] as const)('%s: the chart belongs to the layer "Chords", and has its section name', (instrument) => {
