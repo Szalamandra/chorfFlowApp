@@ -37,7 +37,7 @@ import type { BarBlock } from '@/song/edit-bars';
 import { addChart } from '@/song/edit-chart';
 import { addPiano } from '@/song/edit-piano';
 import { addTab } from '@/song/edit-tab';
-import { countLines, firstLines, lineNumber } from '@/song/first-lines';
+import { countLines, firstLines, lastBars, lineNumber } from '@/song/first-lines';
 import type { ChartBlock, Chord, LyricLine, PianoBlock, SongDoc } from '@/song/schema';
 import { sectionNames } from '@/song/section-names';
 import { nameChart } from '@/song/shown';
@@ -92,6 +92,7 @@ function EditorPage({ song, shift, transpose }: EditorProps) {
   const chosen = mode === 'words' ? (typing?.id ?? null) : mode === 'arrange' ? arranging : null;
   const { keepVisible, scrollProps, lineRef } = useKeepVisible(chosen, song);
   const { count, ...growing } = useGrowing(countLines(song), chosen ? lineNumber(song, chosen) : 0);
+  const last = lastBars(song.sections, 'blocks', count);
 
   const screenKey = song.meta.key ? formatKey(transposeKey(song.meta.key, shift), naming) : null;
   const chordStyle: ChordStyle = { shift, accidentals: chooseAccidentals(song.meta.key, shift, chordsOf(song)), naming };
@@ -142,6 +143,10 @@ function EditorPage({ song, shift, transpose }: EditorProps) {
     // A chart is for both instruments.
     if (type !== 'chart') showInstrument(song.id, type === 'tab' ? 'guitar' : 'piano').catch((error: unknown) => setMessage(notSaved(error)));
     openBlock(type, blockId);
+  };
+  const openFile = (below: string | null) => {
+    setTyping(null);
+    router.push({ pathname: '/import', params: { song: song.id, ...(below && { below }) } });
   };
   const nameSection = (sectionId: string, name: string) => {
     openSong.change((current) => edit.renameSection(current, sectionId, name));
@@ -278,7 +283,7 @@ function EditorPage({ song, shift, transpose }: EditorProps) {
                   />
                 );
               const kind = { tab: 'guitar tab', piano: 'piano notes', chart: 'chord chart' }[block.type];
-              const drawn = { naming, width: width - 32 - left - right, fontSize };
+              const drawn = { naming, width: width - 32 - left - right, fontSize, until: last?.id === block.id ? last.bars : undefined };
               return (
                 <Pressable
                   key={block.id}
@@ -289,7 +294,7 @@ function EditorPage({ song, shift, transpose }: EditorProps) {
                   onPress={() => (mode === 'arrange' ? setArranging(block.id) : openBlock(block.type, block.id))}>
                   {block.type === 'tab' && <TabRows tab={block} {...drawn} />}
                   {block.type === 'piano' && <PianoPart song={song} stored={block} transpose={transpose} {...drawn} />}
-                  {block.type === 'chart' && <ChartPart stored={block} {...chordStyle} {...drawn} />}
+                  {block.type === 'chart' && <ChartPart stored={block} {...chordStyle} naming={naming} width={drawn.width} fontSize={fontSize} />}
                 </Pressable>
               );
             })}
@@ -302,6 +307,7 @@ function EditorPage({ song, shift, transpose }: EditorProps) {
             <Button label="Add chord chart" onPress={() => newBlock('chart', null)} />
             <Button label="Add guitar tab" onPress={() => newBlock('tab', null)} />
             <Button label="Add piano notes" onPress={() => newBlock('piano', null)} />
+            <Button label="Open a music file" onPress={() => openFile(null)} />
             <Button label="Paste lyrics and chords" onPress={() => setPasting(true)} />
           </View>
         )}
@@ -333,6 +339,7 @@ function EditorPage({ song, shift, transpose }: EditorProps) {
               <Button small label="Chord chart" hint="Add a chord chart here" onPress={() => newBlock('chart', typing.id)} />
               <Button small label="Guitar tab" hint="Add a guitar tab here" onPress={() => newBlock('tab', typing.id)} />
               <Button small label="Piano notes" hint="Add piano notes here" onPress={() => newBlock('piano', typing.id)} />
+              <Button small label="Music file" hint="Add the notes of a music file here" onPress={() => openFile(typing.id)} />
             </ScrollView>
             {typedSection && (
               <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.names}>

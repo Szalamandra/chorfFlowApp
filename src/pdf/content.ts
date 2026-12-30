@@ -1,6 +1,6 @@
 // What a PDF shows. See "PDF" and "Songbook" in PLAN.md.
 import { splitLetters } from '@/music/graphemes';
-import type { Instrument, PdfPrefs, SongbookPrefs, SongViewPrefs } from '@/settings/prefs';
+import type { Instrument, Notation, PdfPrefs, SongbookPrefs, SongViewPrefs } from '@/settings/prefs';
 import type { SongParts } from '@/song/shown';
 import type { Parts } from '@/song/view';
 
@@ -12,14 +12,16 @@ export type PdfChoice = {
   tabs: boolean;
   piano: boolean;
   diagrams: 'off' | PdfPrefs['diagramsAt'];
+  /** How piano notes are printed, or null in a songbook, where each song has its own choice. */
+  notation: Notation | null;
 };
-export type PdfView = Pick<SongViewPrefs, 'layers' | 'transpose' | 'instrument' | 'inversions'>;
+export type PdfView = Pick<SongViewPrefs, 'layers' | 'transpose' | 'instrument' | 'inversions' | 'notation'>;
 
 /** The choice a PDF starts with: like the song page, or for a songbook with details and labels, but without diagrams. */
 export function firstChoice(view: PdfView | null, diagramsAt: PdfPrefs['diagramsAt']): PdfChoice {
-  if (!view) return { content: 'screen', details: true, labels: true, tabs: true, piano: true, diagrams: 'off' };
+  if (!view) return { content: 'screen', details: true, labels: true, tabs: true, piano: true, diagrams: 'off', notation: null };
   const { details, labels, tabs, piano, diagrams } = view.layers;
-  return { content: 'screen', details, labels, tabs, piano, diagrams: diagrams ? diagramsAt : 'off' };
+  return { content: 'screen', details, labels, tabs, piano, diagrams: diagrams ? diagramsAt : 'off', notation: view.notation };
 }
 
 /** Changes the content, and with it the tabs, the piano notes and the diagrams. */
@@ -55,11 +57,12 @@ export function switchesFor({ tabs, piano }: Parts, content: PdfContent, view: P
 }
 
 /** The view settings that a song is printed with. */
-export function printedView({ layers, transpose, instrument, inversions }: PdfView, { content, details, labels, tabs, piano, diagrams }: PdfChoice): PdfView & SongParts {
+export function printedView({ layers, transpose, instrument, inversions, notation: own }: PdfView, { content, details, labels, tabs, piano, diagrams, notation }: PdfChoice): PdfView & SongParts {
   const words = content !== 'tab' && content !== 'notes';
   return {
     transpose,
     inversions,
+    notation: notation ?? own,
     instrument: INSTRUMENTS[content] ?? instrument,
     ...(content === 'full' ? { everyPart: true } : {}),
     layers: {

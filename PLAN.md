@@ -4,7 +4,7 @@ ChordFlow is a private Android app for writing, practising and printing song she
 
 This plan replaces the earlier drafts in [docs/archive/](docs/archive/). Don't build from those. The rules that apply to every phase are in [CLAUDE.md](CLAUDE.md).
 
-**Status:** Phases 1 to 13 are built and work in the browser preview. Still open are the checks on Android, first on the emulator and then on a phone: songs survive closing and reopening the app (Phase 1), export, uninstall, reinstall and import give identical songs (Phase 2), long accented lines wrap with every chord in place (Phase 3), entering a full song with the phone's keyboard, then force-closing the app, loses at most the last moment of typing (Phase 4), a full song scrolls smoothly to the end without the screen turning off (Phase 5), a multi-page song prints in airplane mode, with page numbers and with no chord separated from its line (Phase 6), an 8-bar riff can be entered, edited, undone and printed (Phase 7), so can an 8-bar piano part for two hands, which also survives a restart (Phase 8), and the app starts without a black screen, updates over an older version, prints and shares without internet permission, and stays readable with a large system font (Phase 9). A chord chart of 16 bars can be entered, edited, undone, practised and printed (Phase 10). Practice follows a song that was tapped along with on the phone, with a repeated chorus and with the repeat skipped (Phase 11). The metronome can be heard, sounds even, stays with the bars of a chart, and lets the music of other apps go on (Phase 12). An inversion chosen for a chord is still there after a restart, and the panel of a chord is easy to use with a thumb (Phase 13). The two open Phase 0 checks belong to these: wrapping to Phase 3, and to Phase 7 whether a thumb hits the right place on the touch grid. Only a real phone can answer that, and whether the piano keys are easy to hit.
+**Status:** Phases 1 to 14 are built and work in the browser preview. Still open are the checks on Android, first on the emulator and then on a phone: songs survive closing and reopening the app (Phase 1), export, uninstall, reinstall and import give identical songs (Phase 2), long accented lines wrap with every chord in place (Phase 3), entering a full song with the phone's keyboard, then force-closing the app, loses at most the last moment of typing (Phase 4), a full song scrolls smoothly to the end without the screen turning off (Phase 5), a multi-page song prints in airplane mode, with page numbers and with no chord separated from its line (Phase 6), an 8-bar riff can be entered, edited, undone and printed (Phase 7), so can an 8-bar piano part for two hands, which also survives a restart (Phase 8), and the app starts without a black screen, updates over an older version, prints and shares without internet permission, and stays readable with a large system font (Phase 9). A chord chart of 16 bars can be entered, edited, undone, practised and printed (Phase 10). Practice follows a song that was tapped along with on the phone, with a repeated chorus and with the repeat skipped (Phase 11). The metronome can be heard, sounds even, stays with the bars of a chart, and lets the music of other apps go on (Phase 12). An inversion chosen for a chord is still there after a restart, and the panel of a chord is easy to use with a thumb (Phase 13). A MusicXML and a MIDI file can be chosen from the phone's storage and opened, also a long one, and the piece can be read as sheet music, practised and printed, and is all there after a restart (Phase 14). The two open Phase 0 checks belong to these: wrapping to Phase 3, and to Phase 7 whether a thumb hits the right place on the touch grid. Only a real phone can answer that, and whether the piano keys are easy to hit.
 
 ## Scope
 
@@ -29,7 +29,7 @@ The Zod schema is the source of truth, and the TypeScript types are derived from
 
 ```ts
 type SongDoc = {
-  schemaVersion: 3;
+  schemaVersion: 4;
   id: string;                      // UUID
   meta: {
     title: string;
@@ -77,7 +77,8 @@ type PianoBlock = {
   timeSignature: { beats: number; unit: number };
   measures: {
     id: string;
-    notes: { id: string; tick: number; durationTicks: number; midi: number; hand: 'L' | 'R' }[];
+    notes: { id: string; tick: number; durationTicks: number; midi: number; hand: 'L' | 'R';
+      held?: true }[];             // goes on in the next measure
   }[];
 };
 
@@ -222,6 +223,7 @@ type ChartBlock = {
 **PDF**
 - A PDF starts with what the song page shows. "As on screen" uses the instrument of the song and its choice of lyrics and chords. "Lyrics" shows only the words. "Chords" shows words and chords. "Guitar sheet" and "Piano sheet" show words, chords and diagrams for that instrument, whatever the song page shows. "Guitar tab" and "Piano notes" show only those, for that instrument. "Full arrangement" shows words, chords, tabs and piano notes, with the chords as a guitarist plays them. These three aren't offered for a songbook, and only for a song that has what they show. "Full arrangement" needs both tabs and piano notes.
 - Song details, section labels, guitar tabs, piano notes and diagrams have their own switches. They start as on the song page. "Lyrics" switches the tabs and the piano notes off, and the other contents switch them on. Choosing a sheet switches the diagrams on, the other contents switch them off, and "As on screen" goes back to the song page's choice.
+- "Piano notes as" and "Note names" start with the song's choice, and can be changed for a PDF with piano notes. In a songbook, each song follows its own choice. Sheet music is printed like on the screen.
 - The switch for tabs is offered when the content is for a guitarist, and the one for piano notes when it is for a pianist. "Guitar tab" and "Piano notes" offer neither, because nothing would be left. A full arrangement offers both, and so does a songbook with "As on screen", "Lyrics" or "Chords", because its songs can have different instruments.
 - In a full arrangement of a song with a capo, a line under the title says that the piano notes are written as they sound.
 - The chords and the key are the ones on the screen, with the chosen chord names. A piano sheet shows them as they sound, with the capo added, and a guitar sheet shows the shapes to play with the capo. The key stands under the title whenever it is known, even without song details.
@@ -291,7 +293,7 @@ type ChartBlock = {
 
 **Timing**
 - There are 480 ticks per quarter note. `tick` counts from the start of the measure.
-- A note stays inside its measure in V1. A longer note is entered as two.
+- A note stays inside its measure. A longer note is entered as two. For piano notes, the first of them can be marked as held, so that the key is pressed only once.
 - A tab, piano or chart block copies the song's time signature when it is created. Changing the song's setting later affects new blocks only.
 - Octaves and note names are derived from `midi`, never stored.
 
@@ -335,6 +337,14 @@ type ChartBlock = {
 - The keyboard has the 88 keys of a piano, from A0 to C8, and shows them from one C to the next. Each hand remembers its octave, starting with C4 for the right hand and C3 for the left. A chosen note brings its own octave.
 - New parts, bars and copies follow the rules of the guitar tabs. A new part goes to the same places as a new tab.
 
+**Piano notes: held notes**
+- A note is held when it is marked, ends with its bar, and the next bar of the same part begins with a note of the same hand on the same key. It then goes on there. This can continue over several bars.
+- "Hold" in the editor marks the chosen notes that end with their bar. If the next bar doesn't begin with that key yet, a note of the length that was chosen last is added there. At the end of the last bar, a new bar is added first. When the other hand has that key there, the note can't be held.
+- "Hold" on a held note removes only the mark. Both notes stay, and the second one is played again.
+- A mark that doesn't count any more is removed: when either note is deleted, moved to the other hand or doesn't reach the end of its bar any more, and when a change of bars parts them.
+- Blocks of a held note are drawn as one, with one name. When a row ends between them, the first one reaches the end of the row, and the second one begins at the start of the next row with its name. In the editor, the blocks touch at the bar line, and the second one has no name.
+- On sheet music, a tie joins them. When a row ends between them, each row has its part of the tie. The second note has no sign and no name. When it differs from the key signature, the next note on its line has its sign again.
+
 **Piano notes: pitch and names**
 - Piano notes are stored as they sound. The transpose moves them. The capo doesn't, because it only changes what a guitarist plays.
 - The editor shows them in the same key as the song page. A note entered there is moved back by the transpose when it is stored.
@@ -350,6 +360,40 @@ type ChartBlock = {
 - In a PDF, a row of bars has a line for every half tone from the lowest to the highest note of the whole part, for both hands together. The lines of black keys are shaded. An empty part shows the octave from C4 to B4.
 - Notes of the right hand are filled, and those of the left hand are outlined. When both hands play, a line above the part in a PDF explains it.
 - Bars wrap and stretch as in a guitar tab, on the screen and in a PDF.
+- The notes can also be shown as sheet music, by the rules below. "Piano notes as" in Display chooses Blocks or Sheet music for each song, for the song page and practice mode. A song starts with Blocks. The editor always shows blocks.
+
+**Piano notes: as sheet music**
+- The right hand has the upper staff and the left hand the lower one. A hand without any notes in the whole part has no staff. An empty part has both.
+- Each hand has one clef in the whole part, treble or bass: the one that needs fewer ledger lines, or else treble for the right hand and bass for the left.
+- The key signature is the one of the key on the Piano side, so it has the transpose and the capo in it. A key with more than seven signs is written as its simpler twin. Without a key there is no signature. The time signature stands at the start of the part.
+- A pitch that belongs to the key is spelled as in the key signature, so F# major has E#. The leading note of a minor key is spelled as the raised seventh step, unless it would need a double sharp: C# in D minor. Every other pitch has a sharp or a flat as the other names of the song do.
+- A sharp, flat or natural sign stands before a note that differs from the key signature, or from the last sign on the same line or space in this bar and hand. It counts until the end of the bar.
+- Notes of one hand with the same start and the same length are one chord. When notes of a hand overlap with different starts or lengths, it has two voices in this bar: the upper one with stems up, the lower one with stems down. When two voices aren't enough, the lower voice is cut wherever one of its notes starts or ends, and the pieces are joined with ties. No note loses or gains any length.
+- Values go from a whole note to 1/32, with at most one dot, and none on 1/32. A length that needs more is written as tied notes. Notes are cut where a beat, or the middle of a bar with four beats, would be hidden. A note may hide one only if it starts or ends on an equally strong time, or stands exactly around it with at least its distance, such as the quarter in 1/8 1/4 1/8. In 6/8, 9/8 and 12/8, a note goes over a beat only from beat to beat.
+- A beat can be divided into 3, 5, 6 or 7 equal parts instead of 2, 4 or 8, and so can half a beat into 3, and two beats of a bar with an even number of beats into 3. These groups have their number. Six equal notes are two groups of 3, unless a note goes over the middle of the beat. In 6/8, 9/8 and 12/8, a beat is three eighths, and each eighth can be divided into 3.
+- A rhythm that fits none of these is rounded in the picture, and a line below the row names the bars. The stored notes never change.
+- In 5/8 and 7/8, the beats are pairs of eighths, and the last beat has three.
+- Rests stand only where the whole hand is silent. They never hide a beat or the middle of a bar, and only a rest of whole beats in 6/8, 9/8 or 12/8 has a dot. A hand that is silent for a bar has the rest of a whole bar.
+- Notes of 1/8 and shorter are joined with beams within a beat. When half a bar of 4/4, or a whole bar of 2/4 or 3/4, has nothing but eighths, one beam joins them.
+- Note names are a switch in Display, "Note names", off at first. Each note then has its name at its right, without the octave, and in the chosen chord naming. A tied note has it only at its beginning.
+- The space between two staff lines is two fifths of the text size. Bars wrap and stretch as before, and a bar that is too wide is drawn smaller. The small number above a row, except the first, is that of its first bar.
+
+**Music files**
+- "Open a music file" on the page "New song" makes an instrumental with piano notes out of a MusicXML file (`.musicxml`, `.xml`, `.mxl`) or a MIDI file (`.mid`). The same button in the editor adds the notes to the open song, as one step to undo. Without section names in the file, they go below the chosen line. Otherwise, or when no line is chosen, they become new sections, after the section of the chosen line or at the end. The details of that song stay as they are. The notes are read in the key on the screen, as for pasted chords, so they look there as they do in the file.
+- The file is read on the phone, and what it is follows from its content, not from its name. A file over 10 MB, or one that is damaged, has no notes, has more than 2,000 bars or is of another kind is refused with a reason. For a MuseScore file (`.mscz`), the app says how to export MusicXML. PDF scores can't be read.
+- Nothing is saved before the preview. It shows the title, the composer, the key, the BPM, the number of bars, the first bars as they will look, and what was simplified or left out. Whether the notes are shown as blocks or as sheet music can be chosen there.
+- Each staff or track with notes is a part. For each one, you choose right hand, left hand, split at middle C, or leave out. In a split part, notes from C4 upwards are for the right hand. With two staves of one instrument, the app suggests right and left. Two parts whose names differ only in right and left, such as "Piano (right)" and "Piano (left)", count as two staves of one instrument. With one part, it suggests the split if there are notes on both sides of it, or else the hand of that side. With several instruments, it suggests the first piano (by its name) with two staves, or else the first instrument with two staves, or else the first piano, or else the first one, and leaves out the others.
+- One key sounds only once at a time. When two chosen parts play the same key together, the longer note stays. When a key is pressed again while it still sounds, the first note ends there.
+- A note over a bar line becomes held notes. A new time signature or a named section begins a new part of the song, and a note doesn't go on into another part. It is played again there, and the preview says so.
+- The first bar may be shorter than its time signature, as an upbeat. It becomes a full bar, with a rest in front. Two short bars in a row that fill one bar together become one bar. Any other short bar is filled up with a rest at its end. A bar that is longer than its time signature gets a longer one of its own.
+- Title, composer (as the artist), the first key, the first BPM (counted in quarter notes, rounded, and left out below 20 or above 400) and the first time signature go into the details. Without a title, the song is named after the file.
+- **MusicXML:** repeats and their endings are written out. Jumps (D.C., D.S., Coda, Fine) aren't followed. Grace notes, percussion, words and chord names are left out and counted. Other signs, such as slurs, loudness, fingering and pedal, are left out. Notes sound as written for the instrument, with its transposition.
+- The app has one BPM for a song. When the speed changes in the file, the preview says so.
+- **MIDI:** the notes of the drum channel are left out and counted. A track with several channels is one part for each of them. Two tracks with the same name, channel and instrument count as two staves of one instrument, the higher one first, and so do the parts of a file that has only two. A part is named after its track, or else after its number and the kind of its instrument.
+- A first time signature that lasts only for one bar, shorter than the bars after it, is an upbeat. When a new time signature comes in the middle of a bar, that bar is filled up with a rest.
+- MIDI has no written rhythm, so starts and ends are rounded to the shortest note, 1/8, 1/16 or 1/32. With "Triplets" on, a beat of a part may have three equal parts instead, or six from 1/16 on, when its notes start clearly nearer to those. In 6/8, 9/8 and 12/8, there are no triplets.
+- Players and programs let go of a key a little early. A gap of at most an eighth of the length of the note, and never more than a 1/8 note, is closed, up to the next note of the part or the next beat. Every note keeps at least the shortest length.
+- The app suggests the longest value that moves no start of a note by more than a 1/64 note, without triplets if possible. For 1/32, it has to be half of that, because almost anything played by hand is near a 1/32 note. When none does, but nine of ten notes start exactly on one of these, it suggests the one that fits the most notes, and 1/16 otherwise. The preview says how many notes started more than a 1/64 note somewhere else, and how many became one with another on the same key.
 
 **Chord charts: entering chords**
 - A chart shows the chords of a song by bars. A chord starts at a time in its bar and lasts until the next one, or to the end of the bar. When the next bar begins without a chord, the last chord goes on until its first one. A bar without any chord plays the bar before again. Two chords of a chart never start at the same time.
@@ -392,6 +436,7 @@ type ChartBlock = {
 
 **Long songs**
 - The song page and the editor draw the first 24 lines, and more whenever the end of the drawn ones comes near. The chosen line is always drawn.
+- There, each bar of a guitar tab counts as a line, and each bar of piano notes as two, so a long part is drawn in steps too.
 - Practice draws the first lines at once and adds the others right after them, a few at a time. Playing can start before that is done. Until a line is drawn, it counts with the usual height of the others.
 
 **When something goes wrong**
@@ -654,6 +699,18 @@ The rules are under **Guitar shapes**, **Piano keys**, **Inversions** and **Chor
 
 **Done when** you can choose an inversion on guitar and piano, find it again after a restart, see it in the diagrams, in the PDF and, with the switch on, above the words, and practise a song with its piano chords close together.
 
+### Phase 14: Sheet music notation
+
+- Piano notes as sheet music, with a switch for each song, on the song page, in practice mode and in the PDF
+- Note names beside the notes, as a switch
+- Notes that are held over a bar line. Song version 4: older songs open unchanged, and an app older than 1.5.0 can't open songs saved by this version, and says so.
+- Notes from MusicXML and MIDI files, with a preview that says what was simplified or left out
+- Version 1.5.0
+
+The rules are under **Piano notes** and **Music files** in the song model.
+
+**Done when** you can open a MuseScore file and a MIDI file, see in the preview what was changed, read the piece as sheet music with and without note names, practise it, print it, and find everything again after a restart.
+
 ## Technical choices
 
 | Need | Choice |
@@ -668,6 +725,8 @@ The rules are under **Guitar shapes**, **Piano keys**, **Inversions** and **Chor
 | Chord theory | `tonal` |
 | Guitar shapes | `@tombatossals/chords-db` (MIT), with every shape checked by the app |
 | Diagrams | SVG drawn by the app, shown with `react-native-svg` |
+| Music files | `saxes` (ISC) for XML, which loads nothing from outside, and `fflate` (MIT) for compressed MusicXML. The app reads MIDI itself. |
+| Sheet music | SVG drawn by the app too, with the outlines of the font Bravura (SIL Open Font License) |
 | Tests | `jest-expo` |
 
 - Install Expo packages with `npx expo install`, so versions match the SDK.
@@ -683,7 +742,7 @@ The rules are under **Guitar shapes**, **Piano keys**, **Inversions** and **Chor
 
 In this order, one at a time:
 
-1. **Small extras:** sheet music notation and password-protected backups.
+1. **Small extras:** password-protected backups.
 2. **Optional sync.** Whole songs only. If two devices changed the same song, keep both copies. The app stays fully usable without an account, and nothing uploads without being asked. Sync doesn't replace backups, because deletions sync too. Choose the service then.
 3. **AI, starting with one real feature:** chord suggestions for lyrics you supply. These are creative suggestions, not the original recording's chords.
 4. **Audio analysis** of files you supply: key, tempo and chord drafts first, then note drafts. Try Basic Pitch (Apache-2.0) for notes. Essentia.js is AGPL-3.0 and its npm package was last updated in 2022, so check both points before relying on it.

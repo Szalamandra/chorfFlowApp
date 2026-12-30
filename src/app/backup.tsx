@@ -92,10 +92,10 @@ export default function BackupScreen() {
 
   const choose = () =>
     run(async () => {
-      const text = await pickFile();
-      if (text === null) return null;
+      const file = await pickFile();
+      if (!file) return null;
       setChosen(null);
-      const read = readBackup(text);
+      const read = readBackup(await file.text());
       if (read.status === 'newer') return { kind: 'danger', text: 'This backup was made by a newer version of ChordFlow. Update the app, then try again. Nothing was changed.' };
       if (read.status === 'invalid') return { kind: 'danger', text: `${read.problem} Nothing was changed.` };
       const { backups } = await getStorage();

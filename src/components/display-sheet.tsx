@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { View } from 'react-native';
 
 import type { AppPrefs, Layers, SongViewPrefs } from '@/settings/prefs';
@@ -6,6 +7,7 @@ import { themed } from '@/theme';
 
 import { ChoiceRow } from './choice-row';
 import { InversionSwitches } from './inversion-switches';
+import { NotationRows } from './notation-rows';
 import { SwitchRow, TextSizeRow } from './setting-rows';
 import { Sheet } from './sheet';
 
@@ -54,7 +56,10 @@ export function DisplaySheet({ view, parts, onChange, countdown, onClose }: Prop
         </View>
       )}
       {LAYERS.filter(([layer]) => offered(layer)).map(([layer, label]) => (
-        <SwitchRow key={layer} label={label} value={layers[layer]} onChange={(on) => onChange({ ...view, layers: { ...layers, [layer]: on } })} />
+        <Fragment key={layer}>
+          <SwitchRow label={label} value={layers[layer]} onChange={(on) => onChange({ ...view, layers: { ...layers, [layer]: on } })} />
+          {layer === 'piano' && layers.piano && <NotationRows value={view.notation} onChange={(notation) => onChange({ ...view, notation })} />}
+        </Fragment>
       ))}
       <InversionSwitches view={view} onChange={onChange} />
     </Sheet>

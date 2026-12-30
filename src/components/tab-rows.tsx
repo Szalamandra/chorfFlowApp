@@ -5,6 +5,7 @@ import { SvgXml } from 'react-native-svg';
 import type { ChordNaming } from '@/music/chord';
 import { drawTabRow, layoutTab, type TabRow } from '@/music/tab-layout';
 import { stringNames, tuningNote } from '@/music/tunings';
+import { firstRows } from '@/song/first-lines';
 import type { TabBlock } from '@/song/schema';
 import type { ShownLine } from '@/song/shown';
 import { themed, useColors } from '@/theme';
@@ -14,14 +15,21 @@ import { BarLight, type Lights } from './practice/light';
 /** The size of the fret numbers, compared with the words. */
 export const FRET_SCALE = 0.75;
 
-type Props = { tab: TabBlock; naming: ChordNaming; width: number; fontSize: number };
+type Props = {
+  tab: TabBlock;
+  naming: ChordNaming;
+  width: number;
+  fontSize: number;
+  /** Draws only the rows up to this bar, see `useGrowing`. */
+  until?: number | undefined;
+};
 
 /** A guitar tab in rows that fit the width. */
-export function TabRows({ tab, naming, width, fontSize }: Props) {
+export function TabRows({ tab, naming, width, fontSize, until = Infinity }: Props) {
   const rows = useMemo(() => layoutTab(tab, width, fontSize * FRET_SCALE), [tab, width, fontSize]);
   return (
     <View style={{ gap: fontSize * 0.5 }}>
-      {rows.map((row, i) => (
+      {firstRows(rows, until).map((row, i) => (
         <TabRowPicture key={row.id} row={row} tuning={tab.tuning} naming={naming} first={i === 0} />
       ))}
     </View>

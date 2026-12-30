@@ -89,6 +89,7 @@ export default function SettingsScreen() {
         <Text style={styles.heading}>Your songs</Text>
         <Link href="/backup" style={styles.link}>Back up and restore</Link>
       </View>
+      <Link href="/licences" style={styles.link}>Licences</Link>
       <Note>{`ChordFlow ${expo.version} (build ${expo.android.versionCode})`}</Note>
     </ScrollView>
   );

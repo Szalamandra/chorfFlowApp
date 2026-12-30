@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { countLetters } from '@/music/graphemes';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 export const TICKS_PER_QUARTER = 480;
 
 const id = z.string().min(1);
@@ -57,7 +57,15 @@ const pianoBlockSchema = z.strictObject({
   measures: z.array(
     z.strictObject({
       id,
-      notes: z.array(z.strictObject({ ...timing, midi: wholeNumber.min(0).max(127), hand: z.enum(['L', 'R']) })),
+      notes: z.array(
+        z.strictObject({
+          ...timing,
+          midi: wholeNumber.min(0).max(127),
+          hand: z.enum(['L', 'R']),
+          /** Goes on in the next measure. See "Piano notes: held notes" in PLAN.md. */
+          held: z.literal(true).optional(),
+        }),
+      ),
     }),
   ),
 });

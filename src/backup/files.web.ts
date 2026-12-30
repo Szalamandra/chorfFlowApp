@@ -1,4 +1,5 @@
-// Backup files in the browser preview: a download and a file field.
+// Files in the browser preview: a download and a file field.
+import type { PickedFile } from './files';
 
 export async function sendFile(name: string, text: string): Promise<void> {
   const link = document.createElement('a');
@@ -8,8 +9,8 @@ export async function sendFile(name: string, text: string): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
-export function pickFile(): Promise<string | null> {
-  return new Promise((done, stop) => {
+export function pickFile(): Promise<PickedFile | null> {
+  return new Promise((done) => {
     const field = document.createElement('input');
     field.type = 'file';
     // It has to be on the page, or some browsers never report the chosen file.
@@ -22,8 +23,7 @@ export function pickFile(): Promise<string | null> {
     field.addEventListener('change', () => {
       const file = field.files?.[0];
       field.remove();
-      if (file) file.text().then(done, stop);
-      else done(null);
+      done(file ? { name: file.name, size: file.size, text: () => file.text(), bytes: async () => new Uint8Array(await file.arrayBuffer()) } : null);
     });
     field.click();
   });

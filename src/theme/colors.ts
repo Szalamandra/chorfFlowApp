@@ -96,6 +96,8 @@ export const paperNotes = {
   shade: '#F0EBDF',
 } as const;
 
+export const paperSheet = { ink: paper.text, line: paper.textSecondary, name: paper.chord } as const;
+
 /** The instrument drawings look the same on both themes. */
 export const instrumentColors = {
   fretboard: '#3B2A1E',

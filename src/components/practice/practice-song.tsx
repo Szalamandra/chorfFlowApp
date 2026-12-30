@@ -128,7 +128,7 @@ export function PracticeSong({ sections, bpm, head, fontSize, naming, running, c
     },
     [clock, time, timeline, told, onTimeline],
   );
-  const page = usePage({ sections, bpm, fontSize, width: width - SIDES.paddingLeft - SIDES.paddingRight, ready: height > 0, onPlaced });
+  const page = usePage({ sections, bpm, naming, fontSize, width: width - SIDES.paddingLeft - SIDES.paddingRight, ready: height > 0, onPlaced });
 
   const current = useDerivedValue(() => {
     const { passes } = timeline.get();

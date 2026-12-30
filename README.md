@@ -1,6 +1,6 @@
 # ChordFlow
 
-A private, offline Android app for song sheets: lyrics with chords, guitar tabs, piano notes, chord charts, practice with a metronome, and PDF export.
+A private, offline Android app for song sheets: lyrics with chords, guitar tabs, piano notes, chord charts, practice with a metronome, and PDF export. Piano notes can be shown as sheet music, and opened from MusicXML and MIDI files.
 
 [PLAN.md](PLAN.md) says what is being built and in which order. [CLAUDE.md](CLAUDE.md) has the working rules.
 

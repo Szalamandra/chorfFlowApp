@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, withTiming, type SharedValue } from 'react-
 import type { ChartRow } from '@/music/chart-layout';
 import type { ChordNaming } from '@/music/chord';
 import type { PianoRow } from '@/music/piano-layout';
+import type { SheetRow } from '@/music/sheet-layout';
 import type { TabRow } from '@/music/tab-layout';
 import type { Accidentals } from '@/music/transpose';
 import type { ShownItem } from '@/song/shown';
@@ -13,6 +14,7 @@ import { dimmedOpacity } from '@/theme/colors';
 
 import { ChartRowPicture } from '../chart-rows';
 import { PianoRowPicture } from '../piano-rows';
+import { SheetRowPicture } from '../sheet-rows';
 import { SongLine } from '../song-line';
 import { TabRowPicture, TypedTab } from '../tab-rows';
 import type { Lights } from './light';
@@ -22,6 +24,7 @@ export type PracticeItem =
   | Exclude<ShownItem, { kind: 'tab' | 'piano' | 'chart' }>
   | { id: string; kind: 'tab row'; row: TabRow; tuning: number[]; first: boolean }
   | { id: string; kind: 'piano row'; row: PianoRow; accidentals: Accidentals }
+  | { id: string; kind: 'sheet row'; row: SheetRow }
   | { id: string; kind: 'chart row'; row: ChartRow };
 
 type Props = {
@@ -59,6 +62,7 @@ export const PracticeLine = memo(function PracticeLine({ item, index, lights, sh
         {item.kind === 'tab row' && <TabRowPicture row={item.row} tuning={item.tuning} naming={naming} first={item.first} lit={lit} />}
         {item.kind === 'chart row' && <ChartRowPicture row={item.row} lit={lit} />}
         {item.kind === 'piano row' && <PianoRowPicture row={item.row} accidentals={item.accidentals} naming={naming} lit={lit} />}
+        {item.kind === 'sheet row' && <SheetRowPicture row={item.row} lit={lit} />}
       </Animated.View>
     </Animated.View>
   );

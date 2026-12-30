@@ -4,7 +4,8 @@ import { produce } from 'immer';
 
 import { stepDuration, stepStarts, type StepSize } from '@/music/steps';
 
-import { addBlock, emptyBars, endBefore, roomAt, type NewId } from './edit-bars';
+import { addBlock, emptyBars, emptyNotes, endBefore, roomAt, type NewId } from './edit-bars';
+import { dropLooseHolds, reachesEnd, startsWith } from './held-notes';
 import { ticksPerMeasure, type PianoBlock, type SongDoc, type TimeSignature } from './schema';
 
 type PianoNote = PianoBlock['measures'][number]['notes'][number];
@@ -27,7 +28,9 @@ export const addPiano = (song: SongDoc, chosenId: string | null, newId: NewId) =
 function changePiano(song: SongDoc, pianoId: string, change: (piano: PianoBlock) => void): SongDoc {
   return produce(song, (draft) => {
     const piano = findPiano(draft, pianoId);
-    if (piano) change(piano);
+    if (!piano) return;
+    change(piano);
+    dropLooseHolds(piano);
   });
 }
 
@@ -66,6 +69,37 @@ export function stepNotes(song: SongDoc, pianoId: string, noteIds: readonly stri
         const room = roomAt(timeSignature, notes.filter(({ midi }) => midi === note.midi), note.tick);
         note.durationTicks = Math.min(room, stepDuration(note.durationTicks, step, direction));
       }
+  });
+}
+
+/** Whether these notes can go on in the next bar, and whether all of those already do. */
+export function holdsOf(piano: PianoBlock, noteIds: readonly string[]): { can: boolean; held: boolean } {
+  const notes = piano.measures.flatMap((bar, i) =>
+    bar.notes.filter((note) => noteIds.includes(note.id) && reachesEnd(piano, note) && (startsWith(piano.measures[i + 1], note.midi)?.hand ?? note.hand) === note.hand),
+  );
+  return { can: notes.length > 0, held: notes.length > 0 && notes.every(({ held }) => held) };
+}
+
+/** Lets notes go on in the next bar, or not any more. Where the next bar doesn't have such a note, one of this length is added. */
+export function holdNotes(song: SongDoc, pianoId: string, noteIds: readonly string[], hold: boolean, length: number, newId: NewId): SongDoc {
+  return changePiano(song, pianoId, (piano) => {
+    const { measures, timeSignature } = piano;
+    const chosen = measures.flatMap(({ notes }, i) => notes.filter((note) => noteIds.includes(note.id) && reachesEnd(piano, note)).map((note) => ({ note, i })));
+    if (hold && chosen.some(({ i }) => i === measures.length - 1)) measures.push(emptyNotes(newId));
+    for (const { note, i } of chosen) {
+      if (!hold) {
+        delete note.held;
+        continue;
+      }
+      const next = measures[i + 1];
+      const there = startsWith(next, note.midi);
+      if (!next || (there && there.hand !== note.hand)) continue;
+      note.held = true;
+      if (there) continue;
+      const onKey = next.notes.filter(({ midi }) => midi === note.midi);
+      next.notes.push({ id: newId(), tick: 0, durationTicks: Math.min(length, roomAt(timeSignature, onKey, 0)), midi: note.midi, hand: note.hand });
+      next.notes.sort((a, b) => a.tick - b.tick || a.midi - b.midi);
+    }
   });
 }
 

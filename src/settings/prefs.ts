@@ -96,6 +96,14 @@ const inversionsSchema = z.object({
   close: z.boolean().catch(false),
 });
 
+/** How a song shows its piano notes. See "Piano notes: as sheet music" in PLAN.md. */
+const notationSchema = z.object({
+  /** As sheet music. Otherwise they are blocks. */
+  sheet: z.boolean().catch(false),
+  /** Writes the names of the notes beside them, on sheet music. */
+  names: z.boolean().catch(false),
+});
+
 const practiceSchema = z.object({
   fontSize: z.number().min(12).max(60).catch(26),
   /** How long the song takes to scroll through, or null while the app estimates it. */
@@ -117,6 +125,7 @@ export const songViewPrefsSchema = z.object({
   instrument: z.enum(['guitar', 'piano']).catch('guitar'),
   layers: layersSchema.catch(layersSchema.parse({})),
   inversions: inversionsSchema.catch(inversionsSchema.parse({})),
+  notation: notationSchema.catch(notationSchema.parse({})),
   practice: practiceSchema.catch(practiceSchema.parse({})),
 });
 
@@ -127,6 +136,7 @@ export type SongViewPrefs = z.infer<typeof songViewPrefsSchema>;
 export type Layers = SongViewPrefs['layers'];
 export type Inversion = z.infer<typeof inversionSchema>;
 export type Inversions = SongViewPrefs['inversions'];
+export type Notation = SongViewPrefs['notation'];
 export type PracticePrefs = SongViewPrefs['practice'];
 export type Instrument = SongViewPrefs['instrument'];
 

@@ -12,9 +12,10 @@ const view = (layers: Partial<Layers> = {}, instrument: Instrument = 'guitar', t
   transpose,
   instrument,
   inversions: DEFAULT_VIEW.inversions,
+  notation: DEFAULT_VIEW.notation,
 });
 
-const choice = (more: Partial<PdfChoice> = {}): PdfChoice => ({ content: 'screen', details: true, labels: true, tabs: true, piano: true, diagrams: 'off', ...more });
+const choice = (more: Partial<PdfChoice> = {}): PdfChoice => ({ content: 'screen', details: true, labels: true, tabs: true, piano: true, diagrams: 'off', notation: null, ...more });
 
 const VIEWS: [string, Partial<Layers>][] = [
   ['the usual layers', {}],
@@ -46,6 +47,7 @@ describe('printedView', () => {
       transpose: -4,
       instrument: FOR[content] ?? instrument,
       inversions: screen.inversions,
+      notation: screen.notation,
       ...(content === 'full' ? { everyPart: true } : {}),
     });
     expect(screen).toEqual(before);
@@ -99,18 +101,18 @@ describe('firstChoice', () => {
   test.each(PLACES)('starts with what the song page shows, diagrams off (remembered place: %s)', (place) => {
     const screen = view({ details: false, labels: true, lyrics: false }, 'piano', 2);
 
-    expect(firstChoice(screen, place)).toEqual({ content: 'screen', details: false, labels: true, tabs: true, piano: true, diagrams: 'off' });
+    expect(firstChoice(screen, place)).toEqual({ content: 'screen', details: false, labels: true, tabs: true, piano: true, diagrams: 'off', notation: screen.notation });
   });
 
   test.each(PLACES)('puts diagrams in the remembered place when the song page shows them: %s', (place) => {
     const screen = view({ details: true, labels: false, diagrams: true });
 
-    expect(firstChoice(screen, place)).toEqual({ content: 'screen', details: true, labels: false, tabs: true, piano: true, diagrams: place });
+    expect(firstChoice(screen, place)).toEqual({ content: 'screen', details: true, labels: false, tabs: true, piano: true, diagrams: place, notation: screen.notation });
     expect(firstChoice(view({ tabs: false, piano: false }), place)).toMatchObject({ tabs: false, piano: false });
   });
 
   test.each(PLACES)('a songbook starts with details and labels on and diagrams off (remembered place: %s)', (place) => {
-    expect(firstChoice(null, place)).toEqual({ content: 'screen', details: true, labels: true, tabs: true, piano: true, diagrams: 'off' });
+    expect(firstChoice(null, place)).toEqual({ content: 'screen', details: true, labels: true, tabs: true, piano: true, diagrams: 'off', notation: null });
   });
 });
 
@@ -119,7 +121,7 @@ describe('withContent', () => {
 
   test.each(sheets)('choosing the $content sheet switches diagrams on, at the $place', ({ content, place }) => {
     const start = choice({ details: false, labels: false });
-    const expected = { content, details: false, labels: false, tabs: true, piano: true, diagrams: place };
+    const expected = { content, details: false, labels: false, tabs: true, piano: true, diagrams: place, notation: null };
 
     expect(withContent(start, content, view(), place)).toEqual(expected);
     expect(withContent(start, content, null, place)).toEqual(expected);
@@ -131,14 +133,14 @@ describe('withContent', () => {
     const start = choice({ content: 'guitar', labels: false, diagrams: place });
     const screen = view({ diagrams: true });
 
-    expect(withContent(start, content, screen, place)).toEqual({ content, details: true, labels: false, tabs: content !== 'lyrics', piano: content !== 'lyrics', diagrams: 'off' });
+    expect(withContent(start, content, screen, place)).toEqual({ content, details: true, labels: false, tabs: content !== 'lyrics', piano: content !== 'lyrics', diagrams: 'off', notation: null });
   });
 
   test.each(PLACES)('"As on screen" goes back to the song page choice of diagrams (place: %s)', (place) => {
     const sheet = choice({ content: 'piano', details: false, tabs: false, piano: false, diagrams: place });
     const lyrics = choice({ content: 'lyrics', labels: false });
 
-    expect(withContent(sheet, 'screen', view(), place)).toEqual({ content: 'screen', details: false, labels: true, tabs: true, piano: true, diagrams: 'off' });
+    expect(withContent(sheet, 'screen', view(), place)).toEqual({ content: 'screen', details: false, labels: true, tabs: true, piano: true, diagrams: 'off', notation: null });
     expect(withContent(lyrics, 'screen', view({ diagrams: true, tabs: false }), place)).toEqual({
       content: 'screen',
       details: true,
@@ -146,6 +148,7 @@ describe('withContent', () => {
       tabs: false,
       piano: true,
       diagrams: place,
+      notation: null,
     });
   });
 

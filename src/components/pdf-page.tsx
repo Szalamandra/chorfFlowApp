@@ -14,6 +14,7 @@ import { themed } from '@/theme';
 import { Button } from './button';
 import { ChoiceRow } from './choice-row';
 import { Note } from './note';
+import { NotationRows } from './notation-rows';
 import { SwitchRow, TextSizeRow } from './setting-rows';
 
 const SIZES = [8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 22, 24];
@@ -98,6 +99,7 @@ export function PdfPage({ view, parts, load, missing, children }: Props) {
           <SwitchRow label="Section labels" value={choice.labels} onChange={(labels) => setChoice({ ...choice, labels })} />
           {switches.tabs && <SwitchRow label="Guitar tabs" value={choice.tabs} onChange={(tabs) => setChoice({ ...choice, tabs })} />}
           {switches.piano && <SwitchRow label="Piano notes" value={choice.piano} onChange={(piano) => setChoice({ ...choice, piano })} />}
+          {choice.notation && (switches.piano ? choice.piano : choice.content === 'notes') && <NotationRows value={choice.notation} onChange={(notation) => setChoice({ ...choice, notation })} />}
           <TextSizeRow sizes={SIZES} value={pdf.fontSize} onChange={(fontSize) => change({ fontSize })} />
         </View>
         <ChoiceRow

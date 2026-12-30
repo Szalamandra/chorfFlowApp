@@ -1,5 +1,6 @@
 // Puts the bars of piano notes into rows, and draws a row as an SVG picture. The screen and the PDF both use
 // this. See "Piano notes: showing them" in PLAN.md.
+import { heldNotes, type HeldNotes } from '@/song/held-notes';
 import { ticksPerMeasure, TICKS_PER_QUARTER, type PianoBlock } from '@/song/schema';
 
 import { line, svg, type Drawing } from './diagrams';
@@ -121,11 +122,27 @@ function lanesOf(bars: readonly Measure[], piano: PianoBlock, pitches: Options['
   return { lanes, headings, bottom: y };
 }
 
+/** Makes one block of a held note. At the end of a row, it goes on at the start of the next one. */
+function joinHeld(bars: Bar[], notes: (readonly { id: string }[])[], { on, from }: HeldNotes): void {
+  const last = bars.at(-1);
+  const placed = new Map(bars.flatMap((bar, i) => bar.notes.map((block, n) => [notes[i]?.[n]?.id ?? '', { bar, block }] as const)));
+  // From the last one back, so that a note over several bars becomes one block too.
+  for (const [id, { bar, block }] of [...placed].reverse()) {
+    if (from.has(id) && bar === bars[0]) [block.x, block.width] = [bar.x, block.x + block.width - bar.x];
+    const nextId = on.get(id);
+    if (nextId === undefined || !last) continue;
+    const next = placed.get(nextId);
+    block.width = (next ? next.block.x + next.block.width : last.x + last.width) - block.x;
+    if (next) next.bar.notes = next.bar.notes.filter((other) => other !== next.block);
+  }
+}
+
 /** `width`, `size` and `maxHeight` can be in any unit, such as points of the screen or of the paper. */
 export function layoutPiano(piano: PianoBlock, { width, size, pitches, maxHeight = Infinity }: Options): PianoRow[] {
   const length = ticksPerMeasure(piano.timeSignature);
   const { beats } = piano.timeSignature;
   const room = Math.max(1, width / size - NAMES);
+  const held = heldNotes(piano);
   const measured = piano.measures.map((bar, i) => measure(bar, i + 1, piano, pitches));
   return wrapBars(measured, room).map(({ bars: group, stretch }): PianoRow => {
     const { lanes, headings, bottom } = lanesOf(group.map((bar) => bar.measure), piano, pitches);
@@ -152,6 +169,7 @@ export function layoutPiano(piano: PianoBlock, { width, size, pitches, maxHeight
         beats: Array.from({ length: beats }, (_, i) => ({ x: at((i * length) / beats) * size, number: i + 1 })),
       };
     });
+    if (held.on.size > 0) joinHeld(bars, group.map((bar) => bar.measure.notes), held);
     const total = x * size;
     const height = (bottom + BEATS) * size;
     return {

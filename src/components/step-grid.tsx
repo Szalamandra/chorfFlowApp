@@ -23,6 +23,9 @@ type GridNote = {
   /** Stands at its left edge. */
   mark?: string | undefined;
   outlined?: boolean;
+  /** Touches the bar line before or after it, because the note goes on there. */
+  from?: boolean;
+  on?: boolean;
   /** What a screen reader says. */
   label: string;
 };
@@ -211,8 +214,8 @@ const Bar = memo(function Bar({ bar, number, tops, rowHeight, barLength, beats, 
             const place = { left: note.tick * perTick, top: topOf(note.row) + rowHeight * 0.12, height: rowHeight * 0.76 };
             return (
               <View key={note.id} accessible accessibilityLabel={note.label} style={[styles.note, place, { width: Math.max(LEAST_WIDTH, wide) }]}>
-                <View style={[styles.tail, note.outlined && styles.tailOutlined, { width: Math.max(0, wide - 1) }]} />
-                <View style={[styles.head, note.outlined && styles.headOutlined, { width: Math.max(LEAST_WIDTH, Math.min(wide, STEP_WIDTH) - 1) }]}>
+                <View style={[styles.tail, note.outlined && styles.tailOutlined, { width: Math.max(0, wide - (note.on ? 0 : 1)) }, note.on && styles.on, note.from && styles.from]} />
+                <View style={[styles.head, note.outlined && styles.headOutlined, { width: Math.max(LEAST_WIDTH, Math.min(wide, STEP_WIDTH) - (note.on ? 0 : 1)) }, note.on && wide <= STEP_WIDTH && styles.on, note.from && styles.from]}>
                   <FixedText style={[styles.text, note.outlined && styles.textOutlined]}>{note.text}</FixedText>
                 </View>
               </View>
@@ -257,6 +260,8 @@ const useStyles = themed((c) => ({
   head: { marginLeft: 1, height: '100%', borderRadius: 8, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' },
   tailOutlined: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: c.accentText, opacity: 0.6 },
   headOutlined: { backgroundColor: c.surface, borderWidth: 2, borderColor: c.accentText },
+  on: { borderTopRightRadius: 0, borderBottomRightRadius: 0 },
+  from: { borderTopLeftRadius: 0, borderBottomLeftRadius: 0 },
   text: { color: c.onAccent, fontSize: 17, fontWeight: '700' },
   textOutlined: { color: c.text },
   mark: { position: 'absolute', width: MARK, height: MARK, lineHeight: MARK - 1, borderRadius: MARK / 2, overflow: 'hidden', textAlign: 'center', backgroundColor: c.surfaceRaised, color: c.accentText, fontSize: 13, fontWeight: '700' },

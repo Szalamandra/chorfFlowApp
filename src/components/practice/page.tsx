@@ -10,6 +10,7 @@ import { stack, usualHeight, type LineBox } from '@/practice/scroll';
 import { barsOf, itemSeconds, linesOf } from '@/practice/song-clock';
 import type { Stop } from '@/practice/timeline';
 import { ticksPerMeasure } from '@/song/schema';
+import { isSheet, sheetRows } from '@/song/sheet';
 import { shownItems, typedTabSize, type ShownItem, type ShownSection } from '@/song/shown';
 import { themed } from '@/theme';
 
@@ -38,7 +39,7 @@ function rowChords({ bars }: ChartRow, item: Extract<ShownItem, { kind: 'chart' 
   });
 }
 
-function pageLines(item: ShownItem, width: number, fontSize: number, bpm: number | undefined): PageLine[] {
+function pageLines(item: ShownItem, width: number, fontSize: number, bpm: number | undefined, naming: ChordNaming): PageLine[] {
   const seconds = itemSeconds(item, bpm);
   const count = barsOf(item)?.measures.length ?? 0;
   const row = (id: string, bars: readonly { x: number }[], scale: number, chords: Stop['chords'] = []): Stop => ({
@@ -48,6 +49,8 @@ function pageLines(item: ShownItem, width: number, fontSize: number, bpm: number
     bars: bars.map(({ x }) => x * scale),
     chords,
   });
+  if (item.kind === 'piano' && isSheet(item))
+    return sheetRows(item, naming, width, fontSize).map((line) => ({ item: { id: line.id, kind: 'sheet row', row: line }, stop: row(line.id, line.bars, line.scale) }));
   if (item.kind === 'piano')
     return layoutPiano(item.piano, { width, size: fontSize * NOTE_SCALE, pitches: 'used' }).map((line) => ({
       item: { id: line.id, kind: 'piano row', row: line, accidentals: item.accidentals },
@@ -69,6 +72,7 @@ function pageLines(item: ShownItem, width: number, fontSize: number, bpm: number
 type Options = {
   sections: readonly ShownSection[];
   bpm: number | undefined;
+  naming: ChordNaming;
   fontSize: number;
   /** The width of the text. */
   width: number;
@@ -79,7 +83,7 @@ type Options = {
 };
 
 /** The heading, labels and lines of a song from top to bottom, and where they are on the page. */
-export function usePage({ sections, bpm, fontSize, width, ready, onPlaced }: Options) {
+export function usePage({ sections, bpm, naming, fontSize, width, ready, onPlaced }: Options) {
   // The places follow from the heights, because the browser preview reports when something gets another size,
   // but not when it only moves.
   const items = useMemo(() => {
@@ -89,11 +93,11 @@ export function usePage({ sections, bpm, fontSize, width, ready, onPlaced }: Opt
       ...sections.flatMap(({ id, label, lines: shown }) => [
         ...(label === null ? [] : [{ id: `label ${id}`, gap: fontSize * 1.1, isLine: false as const, label }]),
         ...shownItems(shown)
-          .flatMap((item) => pageLines(item, width, fontSize, bpm))
+          .flatMap((item) => pageLines(item, width, fontSize, bpm, naming))
           .map((line, i) => ({ id: line.item.id, gap: fontSize * (i === 0 && label === null ? 1.1 : 0.4), isLine: true as const, ...line, index: number++ })),
       ]),
     ];
-  }, [sections, bpm, fontSize, width]);
+  }, [sections, bpm, fontSize, width, naming]);
 
   // A long song would take seconds to draw. The first lines come at once, and the others in steps right after them.
   const [drawn, setDrawn] = useState(FIRST_LINES);

@@ -36,6 +36,7 @@ const view = (layers: Partial<Layers> = {}, transpose = 0, instrument: Instrumen
   transpose,
   instrument,
   inversions: DEFAULT_VIEW.inversions,
+  notation: DEFAULT_VIEW.notation,
 });
 
 const at = (position: number, name: string) => ({ at: position, name });
@@ -94,7 +95,7 @@ describe('showSong: layers', () => {
     const [tab, piano] = instrumentalSample.sections[0]!.blocks;
     const shown = (layers: Partial<Layers> = {}, instrument: Instrument = 'guitar') => showSong(instrumentalSample, view(layers, 0, instrument), 'english');
     const theme = { id: 's1', label: 'Theme', lines: [{ id: 's1-t', tab }] };
-    const notes = { ...theme, lines: [{ id: 's1-p', piano, accidentals: 'sharp' }] };
+    const notes = { ...theme, lines: [{ id: 's1-p', piano, accidentals: 'sharp', sheet: null }] };
     expect(shown().sections).toEqual([theme]);
     expect(shown().chords.size).toBe(0);
     // "A section name is shown when lyrics or chords are shown, or when its section has a tab that is shown."

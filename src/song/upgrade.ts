@@ -16,6 +16,8 @@ const UPGRADES: Record<number, Upgrade> = {
   1: (song) => song,
   // Version 3 allows chord charts. Older songs have none.
   2: (song) => song,
+  // Version 4 allows piano notes that are held over a bar line. Older songs have none.
+  3: (song) => song,
 };
 
 /** Brings a stored song up to a version, without checking the result. */

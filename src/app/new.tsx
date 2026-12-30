@@ -3,6 +3,7 @@ import { Stack, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { ChoiceRow } from '@/components/choice-row';
+import { Button } from '@/components/button';
 import { KindCards, MusicFields, NameFields } from '@/components/details-fields';
 import { blockPage } from '@/components/editor/blocks';
 import { FormPage } from '@/components/form-page';
@@ -62,6 +63,7 @@ export default function NewSongScreen() {
   return (
     <FormPage save="Save song" onSave={save} problem={failure} unsaved={unsaved}>
       <Stack.Screen options={{ title: 'New song' }} />
+      <Button label="Open a music file" onPress={() => router.replace('/import')} />
       <KindCards form={form} onChange={change} />
       {form.kind === 'instrumental' && (
         <ChoiceRow

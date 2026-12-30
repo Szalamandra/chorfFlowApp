@@ -31,6 +31,8 @@ description: Check a ChordFlow screen in the browser preview by clicking, typing
 - Inversions: in the Diagrams view, `click:Diagram of C` opens the panel, then `click:Lowest note E`, `click:Next shape`, `click:Back to the usual shape`. With "Lowest notes in chord names" on, the diagram is called `Diagram of C/E`.
 - In the piano editor, choose a time with `click:Bar 1` and `click:Next time`, and click keys by name, such as `click:Key C4` (H instead of B with Hungarian names). `click:+` finds the last "+" on the page, which is "Longer". A new bar is `click:Add a bar at the end`.
 - The library draws only the songs near the screen. Use `fill:Search songs=` before clicking a song.
+- Music files: open `/import` (or "Open a music file" in the editor), then `click:Choose file` and `upload:<file>`. "Triplets" and "Shortest note" are there for MIDI only.
+- A run that is stopped from outside, such as by `timeout`, can leave its hidden browser running. That browser then blocks its profile, and the next run gives nothing. Look for `msedge` with `chordflow-preview` in its command line.
 - To measure something, such as speed or the place of a line, write a small script in the session's temporary folder and run it in the page with `eval:<file>`. It can return a promise.
 - The browser reports when an element changes size, but not when it only moves. Don't rely on `y` from `onLayout`.
 - Backups: `download:<folder>` before the export, and `upload:<file>` right after `click:Choose file`. Start with `empty` for a library without songs, like a newly installed app. `empty` deletes only this tool's own browser data.

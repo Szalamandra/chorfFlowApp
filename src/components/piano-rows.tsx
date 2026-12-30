@@ -6,6 +6,7 @@ import type { ChordNaming } from '@/music/chord';
 import { noteName } from '@/music/note-names';
 import { drawPianoRow, layoutPiano, type PianoRow } from '@/music/piano-layout';
 import type { Accidentals } from '@/music/transpose';
+import { firstRows } from '@/song/first-lines';
 import type { PianoBlock } from '@/song/schema';
 import { useColors } from '@/theme';
 
@@ -21,14 +22,16 @@ type Props = {
   naming: ChordNaming;
   width: number;
   fontSize: number;
+  /** Draws only the rows up to this bar, see `useGrowing`. */
+  until?: number | undefined;
 };
 
 /** Piano notes in rows that fit the width, with a line for each pitch that is used. */
-export function PianoRows({ piano, accidentals, naming, width, fontSize }: Props) {
+export function PianoRows({ piano, accidentals, naming, width, fontSize, until = Infinity }: Props) {
   const rows = useMemo(() => layoutPiano(piano, { width, size: fontSize * NOTE_SCALE, pitches: 'used' }), [piano, width, fontSize]);
   return (
     <View style={{ gap: fontSize * 0.5 }}>
-      {rows.map((row) => (
+      {firstRows(rows, until).map((row) => (
         <PianoRowPicture key={row.id} row={row} accidentals={accidentals} naming={naming} />
       ))}
     </View>

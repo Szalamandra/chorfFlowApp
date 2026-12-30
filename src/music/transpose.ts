@@ -83,6 +83,9 @@ export function movePiano(piano: PianoBlock, transpose: number): PianoBlock {
   return { ...piano, measures: piano.measures.map((bar) => ({ ...bar, notes: bar.notes.map((note) => ({ ...note, midi: transposeMidi(note.midi, transpose) })) })) };
 }
 
+/** The key on the Piano side, if the song has one. */
+export const pianoKey = ({ meta: { key, capo } }: SongDoc, transpose: number): string | undefined => key && transposeKey(key, transpose + capo);
+
 /** Decides between sharps and flats for the piano notes of a song. The key of the Piano side has the capo in it. */
 export const pianoAccidentals = (song: SongDoc, transpose: number): Accidentals => chooseAccidentals(song.meta.key, transpose + song.meta.capo, chordsOf(song));
 

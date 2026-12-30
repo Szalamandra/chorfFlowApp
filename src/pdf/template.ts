@@ -7,13 +7,15 @@ import { escapeXml as html } from '@/music/escape';
 import { CHORD_SCALE, layoutLine } from '@/music/layout';
 import { noteName } from '@/music/note-names';
 import { drawPianoRow, isForTwoHands, layoutPiano } from '@/music/piano-layout';
+import { drawSheetRow, roundedNote } from '@/music/sheet-layout';
 import { drawTabRow, layoutTab } from '@/music/tab-layout';
 import { stringNames, tuningNote } from '@/music/tunings';
 import type { Instrument, PdfPrefs } from '@/settings/prefs';
 import type { SongDoc, TabBlock } from '@/song/schema';
+import { isSheet, sheetRows } from '@/song/sheet';
 import { lowestToTell, shownItems, showSong, songFacts, TABS_IN_OWN_KEY, typedTabSize, type ShownChord, type ShownLine, type ShownPiano, type ShownSection, type ShownSong } from '@/song/shown';
 import { partsOf } from '@/song/view';
-import { paper, paperChart, paperGuitar, paperNotes, paperPiano, paperTab } from '@/theme/colors';
+import { paper, paperChart, paperGuitar, paperNotes, paperPiano, paperSheet, paperTab } from '@/theme/colors';
 
 import { printedView, type PdfChoice, type PdfView } from './content';
 import { LOGO } from './logo';
@@ -92,16 +94,22 @@ function chartRows(chart: NamedChart, { page }: PdfRequest, column: number): Pri
 }
 
 /** Every half tone has a line on paper, so that high and low can be seen. */
-function pianoRows({ piano, accidentals }: ShownPiano, { naming, page }: PdfRequest, column: number): Printed {
+function pianoRows(shown: ShownPiano, { naming, page }: PdfRequest, column: number): Printed {
   const maxHeight = (pageSize(page).height - MARGIN.top - MARGIN.bottom) * HIGHEST_ROW;
+  const print = (rows: readonly { height: number; scale: number }[], pictures: readonly string[]): Printed => ({
+    html: pictures.map((picture) => `<div class="piano">${picture}</div>`).join('\n'),
+    lines: Math.ceil(rows.reduce((sum, row) => sum + row.height * row.scale, 0) / (page.fontSize * LINE_HEIGHT)),
+  });
+  const sized = (svg: string, row: { width: number; scale: number }) => svg.replace('<svg ', `<svg style="width:${(row.width * row.scale).toFixed(1)}pt" `);
+
+  if (isSheet(shown)) {
+    const rows = sheetRows(shown, naming, column, page.fontSize, maxHeight);
+    return print(rows, rows.map((row) => `${sized(drawSheetRow(row, paperSheet).svg, row)}${roundedNote(row) ? `<p>${roundedNote(row)}</p>` : ''}`));
+  }
+  const { piano, accidentals } = shown;
   const note = isForTwoHands(piano) ? '<p>Filled notes are for the right hand, outlined notes for the left.</p>' : '';
   const rows = layoutPiano(piano, { width: column, size: page.fontSize * NOTE_SCALE, pitches: 'all', maxHeight });
-  const pictures = rows.map((row, i) => {
-    const { svg } = drawPianoRow(row, (midi) => noteName(midi, accidentals, naming), paperNotes);
-    return `<div class="piano">${i === 0 ? note : ''}${svg.replace('<svg ', `<svg style="width:${(row.width * row.scale).toFixed(1)}pt" `)}</div>`;
-  });
-  const height = rows.reduce((sum, row) => sum + row.height * row.scale, 0);
-  return { html: pictures.join('\n'), lines: Math.ceil(height / (page.fontSize * LINE_HEIGHT)) };
+  return print(rows, rows.map((row, i) => `${i === 0 ? note : ''}${sized(drawPianoRow(row, (midi) => noteName(midi, accidentals, naming), paperNotes).svg, row)}`));
 }
 
 /** The lines of a section, with the strings of a typed tab together in one block. */

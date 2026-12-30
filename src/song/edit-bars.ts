@@ -3,6 +3,7 @@
 // nothing can be changed.
 import { produce } from 'immer';
 
+import { dropLooseHolds } from './held-notes';
 import { ticksPerMeasure, type Block, type ChartBlock, type PianoBlock, type SongDoc, type TabBlock, type TimeSignature } from './schema';
 
 export type NewId = () => string;
@@ -14,7 +15,7 @@ type Bars = { type: BarBlock['type']; measures: Bar[] };
 
 const NEW_BARS = 4;
 
-const emptyNotes = (newId: NewId) => ({ id: newId(), notes: [] });
+export const emptyNotes = (newId: NewId) => ({ id: newId(), notes: [] });
 const emptyChords = (newId: NewId) => ({ id: newId(), chords: [] });
 const emptyBar = ({ type }: Bars, newId: NewId): Bar => (type === 'chart' ? emptyChords : emptyNotes)(newId);
 export const emptyBars = (newId: NewId) => Array.from({ length: NEW_BARS }, () => emptyNotes(newId));
@@ -49,7 +50,9 @@ export function addBlock(song: SongDoc, chosenId: string | null, block: BarBlock
 function changeBars(song: SongDoc, blockId: string, change: (block: Bars) => void): SongDoc {
   return produce(song, (draft) => {
     const block = findBars(draft, blockId);
-    if (block) change(block);
+    if (!block) return;
+    change(block);
+    if (block.type === 'piano') dropLooseHolds(block);
   });
 }
 

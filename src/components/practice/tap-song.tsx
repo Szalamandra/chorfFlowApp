@@ -42,7 +42,7 @@ export function TapSong({ sections, bpm, head, fontSize, naming, chordIds, next,
   const scroller = useRef<ScrollViewInstance>(null);
   const [placed, setPlaced] = useState(NOTHING);
   const onPlaced = useCallback((lines: LineBox[], stops: Stop[]) => setPlaced({ lines, stops }), []);
-  const page = usePage({ sections, bpm, fontSize, width: width - SIDES.paddingLeft - SIDES.paddingRight, ready: height > 0, onPlaced });
+  const page = usePage({ sections, bpm, naming, fontSize, width: width - SIDES.paddingLeft - SIDES.paddingRight, ready: height > 0, onPlaced });
 
   const rowOf = (line: string | null) => (line === null ? -1 : placed.stops.findIndex(({ lines }) => lines.includes(line)));
   const [nextRow, playingRow] = [rowOf(next), rowOf(playing)];

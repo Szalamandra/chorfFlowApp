@@ -61,7 +61,7 @@ describe('reading a stored song', () => {
     for (const bad of [null, 'text', [], {}, { schemaVersion: 0 }, { schemaVersion: 1 }]) expect(readSong(bad).status).toBe('invalid');
   });
 
-  test.each([1, 2])('a song of version %i is read unchanged, apart from its version', (version) => {
+  test.each([1, 2, 3])('a song of version %i is read unchanged, apart from its version', (version) => {
     for (const sample of [lyricsSample, instrumentalSample]) {
       const stored = JSON.stringify({ ...sample, schemaVersion: version });
       expect(readSong(JSON.parse(stored))).toEqual({ status: 'ok', song: { ...sample, schemaVersion: SCHEMA_VERSION } });

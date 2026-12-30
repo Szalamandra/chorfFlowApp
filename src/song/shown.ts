@@ -5,7 +5,7 @@ import { rangeOf, type PianoKey, type PianoRange } from '@/music/diagrams';
 import { countLetters } from '@/music/graphemes';
 import { chordKey, closePositions, guitarVoicing, pianoVoicing, type GuitarVoicing } from '@/music/inversions';
 import type { PlacedChord } from '@/music/layout';
-import { createTransposer, movePiano, pianoAccidentals, pitchOf, type Accidentals } from '@/music/transpose';
+import { createTransposer, movePiano, pianoAccidentals, pianoKey, pitchOf, type Accidentals } from '@/music/transpose';
 import type { SongViewPrefs } from '@/settings/prefs';
 
 import { chordsOf } from './chords-of';
@@ -16,7 +16,13 @@ import { partsOf, shownShift } from './view';
 export type ShownLine = { id: string; text: string; chords: PlacedChord[] };
 type ShownTab = { id: string; tab: TabBlock };
 /** Piano notes in the key on the screen. */
-export type ShownPiano = { id: string; piano: PianoBlock; accidentals: Accidentals };
+export type ShownPiano = {
+  id: string;
+  piano: PianoBlock;
+  accidentals: Accidentals;
+  /** How to write them as sheet music, or null for blocks. */
+  sheet: { key: string | undefined; names: boolean } | null;
+};
 type ShownChart = { id: string; chart: NamedChart };
 /** `label` is null when it is hidden or empty. */
 export type ShownSection = { id: string; label: string | null; lines: (ShownLine | ShownTab | ShownPiano | ShownChart)[] };
@@ -74,7 +80,7 @@ export const nameChart = ({ id, timeSignature, measures }: ChartBlock, nameOf: (
   measures: measures.map((bar) => ({ id: bar.id, chords: bar.chords.map(({ id: chordId, tick, chord }) => ({ id: chordId, tick, ...nameOf(chord) })) })),
 });
 
-export type SongParts = Pick<SongViewPrefs, 'layers' | 'transpose' | 'instrument' | 'inversions'> & {
+export type SongParts = Pick<SongViewPrefs, 'layers' | 'transpose' | 'instrument' | 'inversions' | 'notation'> & {
   /** Shows tabs and piano notes together, as in a full arrangement. */
   everyPart?: boolean;
 };
@@ -86,7 +92,7 @@ function invertedNote(chord: Chord, lowest: string | undefined): string | null {
 }
 
 export function showSong(song: SongDoc, view: SongParts, naming: ChordNaming): ShownSong {
-  const { layers, instrument, inversions } = view;
+  const { layers, instrument, inversions, notation } = view;
   const transposer = createTransposer(song, shownShift(song.meta.capo, view));
   const keyOf = (chord: Chord) => formatChord(transposer.chord(chord), naming);
 
@@ -127,12 +133,13 @@ export function showSong(song: SongDoc, view: SongParts, naming: ChordNaming): S
   const tabs = layers.tabs && (view.everyPart || view.instrument === 'guitar');
   const piano = layers.piano && (view.everyPart || view.instrument === 'piano');
   const accidentals = pianoAccidentals(song, view.transpose);
+  const sheet = notation.sheet ? { key: pianoKey(song, view.transpose), names: notation.names } : null;
   const sections = song.sections.flatMap((section): ShownSection[] => {
     const lines = section.blocks.flatMap((block): ShownSection['lines'] => {
       if (block.type === 'lyric') return [showLine(block) ?? []].flat();
       if (block.type === 'tab') return tabs ? [{ id: block.id, tab: block }] : [];
       if (block.type === 'chart') return layers.chords ? [{ id: block.id, chart: nameChart(block, nameOf) }] : [];
-      return piano ? [{ id: block.id, piano: movePiano(block, view.transpose), accidentals }] : [];
+      return piano ? [{ id: block.id, piano: movePiano(block, view.transpose), accidentals, sheet }] : [];
     });
     const label = layers.labels && section.label !== '' && (layers.lyrics || layers.chords || lines.length > 0) ? section.label : null;
     return label === null && lines.length === 0 ? [] : [{ id: section.id, label, lines }];

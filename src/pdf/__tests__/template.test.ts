@@ -95,9 +95,10 @@ const viewOf = (instrument: Instrument = 'guitar', transpose = 0, layers: Partia
   transpose,
   instrument,
   inversions: DEFAULT_VIEW.inversions,
+  notation: DEFAULT_VIEW.notation,
 });
 
-const choose = (more: Partial<PdfChoice> = {}): PdfChoice => ({ content: 'screen', details: true, labels: true, tabs: true, piano: true, diagrams: 'off', ...more });
+const choose = (more: Partial<PdfChoice> = {}): PdfChoice => ({ content: 'screen', details: true, labels: true, tabs: true, piano: true, diagrams: 'off', notation: null, ...more });
 
 const PAGE: Page = { paper: 'a4', sideways: false, columns: 1, fontSize: 12 };
 

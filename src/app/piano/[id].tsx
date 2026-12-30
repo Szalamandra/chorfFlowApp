@@ -14,6 +14,7 @@ import { stepDuration, stepTicks, tappedTick, type StepSize } from '@/music/step
 import { movePiano, pianoAccidentals } from '@/music/transpose';
 import { useSettings } from '@/settings/settings-context';
 import * as edit from '@/song/edit-piano';
+import { heldNotes } from '@/song/held-notes';
 import { ticksPerMeasure, type PianoBlock, type SongDoc } from '@/song/schema';
 import { openSong } from '@/storage/editor';
 import { useOpenSong } from '@/storage/use-open-song';
@@ -114,6 +115,7 @@ function PianoEditor({ song, stored, transpose }: EditorProps) {
     },
     [lanes, piano.measures, step],
   );
+  const holds = edit.holdsOf(piano, ids);
   const next = place && edit.nextTime(piano, place, ticks);
   const before = place && edit.timeBefore(piano, place, step);
   const go = (time: { barId: string; tick: number }) => {
@@ -154,6 +156,7 @@ function PianoEditor({ song, stored, transpose }: EditorProps) {
             { value: 'R', label: 'Right' },
           ]}
         />
+        <Chip label="Hold" hint="Hold into the next bar" chosen={holds.held} disabled={!holds.can} onPress={() => change((current) => edit.holdNotes(current, piano.id, ids, !holds.held, length, randomUUID))} />
         <View style={styles.space} />
         <LengthButtons
           ticks={ticks}
@@ -194,17 +197,20 @@ function gridLanes({ measures }: PianoBlock): Lane[] {
   });
 }
 
-function gridBars({ measures }: PianoBlock, lanes: readonly Lane[], fullName: (midi: number) => string): GridBar[] {
-  return measures.map(({ id, notes }) => ({
+function gridBars(piano: PianoBlock, lanes: readonly Lane[], fullName: (midi: number) => string): GridBar[] {
+  const held = heldNotes(piano);
+  return piano.measures.map(({ id, notes }) => ({
     id,
     notes: notes.map((note) => ({
       id: note.id,
       row: lanes.findIndex(({ hand, midi }) => hand === note.hand && midi === note.midi),
       tick: note.tick,
       durationTicks: note.durationTicks,
-      text: fullName(note.midi).replace(/-?\d+$/, ''),
+      text: held.from.has(note.id) ? '' : fullName(note.midi).replace(/-?\d+$/, ''),
       outlined: note.hand === 'L',
-      label: `${HANDS[note.hand]}, ${fullName(note.midi)}`,
+      from: held.from.has(note.id),
+      on: held.on.has(note.id),
+      label: `${HANDS[note.hand]}, ${fullName(note.midi)}${held.from.has(note.id) ? ', held from the bar before' : ''}`,
     })),
   }));
 }

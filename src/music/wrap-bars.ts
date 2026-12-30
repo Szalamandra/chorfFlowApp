@@ -4,21 +4,23 @@
  * `width` of a bar is the least it needs. Rows are stretched to fill the room, except the last one, which is
  * stretched at most as much as the one above it.
  */
-export function wrapBars<Bar extends { width: number }>(bars: readonly Bar[], room: number): { bars: Bar[]; stretch: number }[] {
-  const groups: Bar[][] = [];
-  let used = Infinity;
+export const wrapBars = <Bar extends { width: number }>(bars: readonly Bar[], room: number): Wrapped<Bar>[] => [...wrapOneByOne(bars, room)];
+
+type Wrapped<Bar> = { bars: Bar[]; stretch: number };
+
+/** The same, but a row is made only when it is asked for, and so are its bars. */
+export function* wrapOneByOne<Bar extends { width: number }>(bars: Iterable<Bar>, room: number): Generator<Wrapped<Bar>, undefined> {
+  let group: Bar[] = [];
+  let [used, above] = [0, 1];
   for (const bar of bars) {
-    if (used + bar.width > room) {
-      groups.push([]);
-      used = 0;
+    if (group.length > 0 && used + bar.width > room) {
+      above = Math.max(1, room / used);
+      yield { bars: group, stretch: above };
+      [group, used] = [[], 0];
     }
-    groups.at(-1)?.push(bar);
+    group.push(bar);
     used += bar.width;
   }
-  let above = 1;
-  return groups.map((group, row) => {
-    const full = Math.max(1, room / group.reduce((sum, bar) => sum + bar.width, 0));
-    above = row === groups.length - 1 ? Math.min(above, full) : full;
-    return { bars: group, stretch: above };
-  });
+  if (group.length > 0) yield { bars: group, stretch: Math.min(above, Math.max(1, room / used)) };
+  return undefined;
 }

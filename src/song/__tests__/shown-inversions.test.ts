@@ -10,6 +10,7 @@ const view = (instrument: 'guitar' | 'piano', inversions: Partial<Inversions>, t
   transpose,
   instrument,
   inversions: { ...DEFAULT_VIEW.inversions, ...inversions },
+  notation: DEFAULT_VIEW.notation,
 });
 const chart: Block = { type: 'chart', id: 'chart', timeSignature: { beats: 4, unit: 4 }, measures: [{ id: 'm1', chords: [{ id: 'c1', tick: 0, chord: { root: 'C', suffix: '' } }] }] };
 const song = songOf(lineFromMarkup('l1', '[C]zimo [G]valu [C/E]pora'), chart);
