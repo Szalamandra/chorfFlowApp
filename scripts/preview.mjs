@@ -18,6 +18,7 @@
 // upload:<file>        choose a file; put it right after the click that asks for one
 // download:<folder>    save the page's downloads in this folder
 // empty                forget all browser data first, like a new phone. Only useful as the first step.
+// mic:<file>           pretend that the microphone hears this WAV file, from its beginning and over and over
 // theme:<dark|light>   pretend that the phone uses this theme
 // font:<scale>         pretend that the phone's font size is set to 1.3, 1.5 or 2; put it before open:
 // slow:<times>         pretend that the computer is this many times slower, such as 4 for a phone
@@ -59,9 +60,11 @@ if (process.argv.includes('empty')) rmSync(profile, { recursive: true, force: tr
 mkdirSync(profile, { recursive: true });
 const portFile = join(profile, 'DevToolsActivePort');
 rmSync(portFile, { force: true });
+const heard = process.argv.find((step) => step.startsWith('mic:'))?.slice(4);
+const microphone = heard ? ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${resolve(heard)}`] : [];
 const child = spawn(
   browser,
-  ['--headless=new', '--mute-audio', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
+  ['--headless=new', ...microphone, '--mute-audio', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
   { stdio: 'ignore' },
 );
 
@@ -176,6 +179,7 @@ try {
       console.log(JSON.stringify(result.value));
     },
     empty: async () => {},
+    mic: async () => {},
     upload: async (file) => {
       const field = await until('the file field', async () => (await send('Runtime.evaluate', { expression: `document.querySelector('input[type=file]')` })).result.objectId, 10_000);
       await send('DOM.setFileInputFiles', { files: [resolve(file)], objectId: field });

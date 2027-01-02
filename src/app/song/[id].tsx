@@ -18,6 +18,7 @@ import { createTransposer, formatTones } from '@/music/transpose';
 import { notSaved } from '@/problem';
 import type { SongViewPrefs } from '@/settings/prefs';
 import { useSettings } from '@/settings/settings-context';
+import { chordsOf } from '@/song/chords-of';
 import { countLines } from '@/song/first-lines';
 import type { Chord } from '@/song/schema';
 import { showSong } from '@/song/shown';
@@ -72,6 +73,8 @@ export default function SongScreen() {
   const openChord = open?.panel === 'chord' ? chords.get(formatChord(shown.chord(open.chord), naming)) : undefined;
 
   const edit = () => router.push({ pathname: '/edit/[id]', params: { id } });
+  const listen = () => router.push({ pathname: '/listen/[id]', params: { id } });
+  const hasWords = song.sections.some(({ blocks }) => blocks.some((block) => block.type === 'lyric' && block.text.trim() !== ''));
 
   return (
     <View style={[styles.page, { paddingLeft: 16 + left, paddingRight: 16 + right }]}>
@@ -119,6 +122,11 @@ export default function SongScreen() {
       </View>
 
       <ScrollView {...growing} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: 12, paddingBottom: 96 + bottom }} keyboardShouldPersistTaps="handled">
+        {hasWords && chordsOf(song).length === 0 && (
+          <View style={styles.listen}>
+            <Button label="Chords from a recording" onPress={listen} />
+          </View>
+        )}
         <SongView
           song={song}
           view={view}
@@ -153,6 +161,15 @@ export default function SongScreen() {
               router.push({ pathname: '/details/[id]', params: { id } });
             }}
           />
+          {hasWords && (
+            <Button
+              label="Chords from a recording"
+              onPress={() => {
+                setOpen(null);
+                listen();
+              }}
+            />
+          )}
           <Button
             label="PDF"
             onPress={() => {
@@ -171,6 +188,7 @@ const useStyles = themed((c) => ({
   // Two rows on a phone held upright, one row in landscape.
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   keys: { flexDirection: 'row', gap: 4 },
+  listen: { alignItems: 'flex-start', paddingBottom: 16 },
   // Floats over the song, so it takes no height away in landscape.
   practice: { position: 'absolute' },
 }));

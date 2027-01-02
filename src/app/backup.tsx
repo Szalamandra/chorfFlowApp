@@ -144,6 +144,7 @@ export default function BackupScreen() {
             ? 'There are no songs to back up yet.'
             : `One file with ${state ? songCount(state.songs) : 'all songs'} and your settings. Keep it outside this phone, for example in your mail or on a computer.`}
         </Note>
+        <Note>Recordings of songs are not in the file. The chords and the times that were found in them are.</Note>
         {state && <Note>{state.lastExportAt ? `Last export: ${when(state.lastExportAt)}` : 'Never exported.'}</Note>}
         <Button label="Export backup" kind="main" disabled={busy || !state || emptyLibrary} onPress={exportAll} />
       </View>

@@ -4,7 +4,7 @@ ChordFlow is a private Android app for writing, practising and printing song she
 
 This plan replaces the earlier drafts in [docs/archive/](docs/archive/). Don't build from those. The rules that apply to every phase are in [CLAUDE.md](CLAUDE.md).
 
-**Status:** Phases 1 to 14 are built and work in the browser preview. Still open are the checks on Android, first on the emulator and then on a phone: songs survive closing and reopening the app (Phase 1), export, uninstall, reinstall and import give identical songs (Phase 2), long accented lines wrap with every chord in place (Phase 3), entering a full song with the phone's keyboard, then force-closing the app, loses at most the last moment of typing (Phase 4), a full song scrolls smoothly to the end without the screen turning off (Phase 5), a multi-page song prints in airplane mode, with page numbers and with no chord separated from its line (Phase 6), an 8-bar riff can be entered, edited, undone and printed (Phase 7), so can an 8-bar piano part for two hands, which also survives a restart (Phase 8), and the app starts without a black screen, updates over an older version, prints and shares without internet permission, and stays readable with a large system font (Phase 9). A chord chart of 16 bars can be entered, edited, undone, practised and printed (Phase 10). Practice follows a song that was tapped along with on the phone, with a repeated chorus and with the repeat skipped (Phase 11). The metronome can be heard, sounds even, stays with the bars of a chart, and lets the music of other apps go on (Phase 12). An inversion chosen for a chord is still there after a restart, and the panel of a chord is easy to use with a thumb (Phase 13). A MusicXML and a MIDI file can be chosen from the phone's storage and opened, also a long one, and the piece can be read as sheet music, practised and printed, and is all there after a restart (Phase 14). The two open Phase 0 checks belong to these: wrapping to Phase 3, and to Phase 7 whether a thumb hits the right place on the touch grid. Only a real phone can answer that, and whether the piano keys are easy to hit.
+**Status:** Phases 1 to 15 are built and work in the browser preview. Still open are the checks on Android, first on the emulator and then on a phone: songs survive closing and reopening the app (Phase 1), export, uninstall, reinstall and import give identical songs (Phase 2), long accented lines wrap with every chord in place (Phase 3), entering a full song with the phone's keyboard, then force-closing the app, loses at most the last moment of typing (Phase 4), a full song scrolls smoothly to the end without the screen turning off (Phase 5), a multi-page song prints in airplane mode, with page numbers and with no chord separated from its line (Phase 6), an 8-bar riff can be entered, edited, undone and printed (Phase 7), so can an 8-bar piano part for two hands, which also survives a restart (Phase 8), and the app starts without a black screen, updates over an older version, prints and shares without internet permission, and stays readable with a large system font (Phase 9). A chord chart of 16 bars can be entered, edited, undone, practised and printed (Phase 10). Practice follows a song that was tapped along with on the phone, with a repeated chorus and with the repeat skipped (Phase 11). The metronome can be heard, sounds even, stays with the bars of a chart, and lets the music of other apps go on (Phase 12). An inversion chosen for a chord is still there after a restart, and the panel of a chord is easy to use with a thumb (Phase 13). A MusicXML and a MIDI file can be chosen from the phone's storage and opened, also a long one, and the piece can be read as sheet music, practised and printed, and is all there after a restart (Phase 14). The app finds the chords and the lines of a song in a file and through the microphone, without running out of memory and in a few minutes, and practice stays with the recording, also slower and after a tap (Phase 15). The two open Phase 0 checks belong to these: wrapping to Phase 3, and to Phase 7 whether a thumb hits the right place on the touch grid. Only a real phone can answer that, and whether the piano keys are easy to hit.
 
 ## Scope
 
@@ -414,6 +414,58 @@ type ChartBlock = {
 - The time signature stands above the first row, at its right end.
 - In practice, a row counts as one line at the guide, and a bar with its real duration, as for tabs. In a PDF, a row never breaks, and counts as two lines.
 
+**Recordings: finding the chords**
+- You supply the words and the recording. The app never writes words. Everything is worked out on the phone.
+- The app first finds out how the recording is tuned, up to a quarter tone higher or lower, so that a guitar tuned a little low gives the right chords.
+- A chord shorter than half a second is left out, and the chord before it goes on. At the start of the recording, the one after it begins earlier. The same chord twice in a row is written once. Where no chord is heard, or one that the app can't name, nothing is written.
+- The draft starts with simple chords: the root, minor and 7. Everything else is dropped: Cmaj7 and C6 become C, Cm7 becomes Cm7, Dsus4 becomes D, Bdim and Bdim7 become Bm, and a bass note goes away. A switch shows every chord as it was heard. Chords that are the same after that are written once.
+- The song stores the shapes that a guitarist plays. With capo 2, a heard A is written as G.
+- Sharps and flats follow the key of the song, as described under "Transpose". If the song has no key, the app suggests one: the major key whose own six major and minor chords sound longest, or its minor key when that one's key chord sounds longer. In a tie, the key chord that sounds longer decides. It is only written when you say so.
+
+**Recordings: finding the lines**
+- The app listens for the words of the song. Punctuation, chords, lines without words and anything with a digit, such as `(2x)`, don't count, because they aren't written as they are sung.
+- The lines of a section are sung in their order. After a section, the song goes on with the next one, or goes back to an earlier one, so a chorus that is written once can be sung three times. It may also leave sections out. Within a section, the song can go back to an earlier line and sing from there again.
+- A line that is found has a time for each of its syllables. A line that isn't sung in the recording gets no chords and is marked.
+- A line is marked as unsure when it was found at two places that are more than a second apart, depending on how strictly the app listens. The mark means "check this", and the app gives no percentage.
+- Without the extra file for the words, chords are found all the same, and you tap the lines yourself while the recording plays.
+- A line that was tapped and not found has no times for its syllables. They are spread evenly, 0.3 seconds for each, or closer when the next line begins earlier. The page says that these chords need a look.
+
+**Recordings: chords above the words**
+- A chord goes to the syllable that is sung when it changes. The next syllable counts instead when it is nearer and begins at most a quarter of a second later. The start of a syllable is the same as in "Copying chords to another section".
+- Every line of words begins with the chord that sounds there, even if it didn't change. Of two chords on the same syllable, the one that sounds longer from there to the end of the line stays, and in a tie the later one.
+- A chord that changes more than a quarter of a second after the last letter begins goes after the last letter. If it changes less than a second before the next line begins, it belongs to that line only.
+- A part without singing gets a line of its own without words, when it is longer than 8 seconds and a chord begins in it, or when three or more do. It begins with the first of these chords. A part without singing is counted from the start of the last letter before it. Before the first line that is sung, it is a section named Intro, and after the last one a section named Outro at the end of the song. After the last line of a section, it is a section named Interlude below it, and between two lines of a section, a line without a name. If something without words already stands there, such as a tab, a chart or a line of chords, nothing is added, and it gets the time of that part. The same place never gets a second one. The names are in the language of the song, as the names that the editor offers.
+- When a line is sung more than once with different chords, the most frequent ones count, and in a tie the first ones. Times that are marked as unsure only count when there are no others.
+- Lines that already have chords keep them, unless you choose "Replace the chords". Tabs, piano notes and charts are never touched. The words are never changed.
+
+**Recordings: the draft**
+- The result is a draft. It is shown with the recording, and nothing is written into the song until "Use these chords". That is one step for undo.
+- A tap on a line plays the recording from there, at the time of that line that is nearest. The page also shows the chord that sounds now and the one after it.
+- With "Set lines", a tap on a line means that it begins now. The nearest time of that line moves there. If that time isn't marked and another line is sung in between, it stays, and the line is sung once more. "Not sung here" takes away the time of the line that lights up. One correction after the other can be taken back.
+- The chords of a corrected line are placed again. Its syllables move along with it, or are spread evenly when it moves by more than a second. Lines that you set are no longer marked as unsure.
+- The times that were found become the times of the song for practice mode, as if you had tapped along, with those of the chords. Where a repeat has other chords than the ones that were written, a chord gets the time of its syllable. A chord after the last letter then has none. Undo doesn't bring back older times.
+- While the recording plays on an upright phone, the explanation and "Use these chords" make room for the song. Without the file for the words, only lines that were passed over are marked, not all that still come.
+- Leaving the page asks first when there is a draft that wasn't used.
+
+**Recordings: listening with the microphone**
+- The microphone is only used while the page is open, after a press on Listen. Android asks for the permission the first time. Recording stops when the app goes to the background, and what was recorded until then stays.
+- The page shows how loud it is, and says so when nothing was heard for four seconds or when it is too loud.
+- After Done, the app looks for the chords at once. When the recording was cut off, by the app going to the background or after 15 minutes, you decide first. Less than 5 seconds is too short.
+- The recording is only kept when you use its chords. Before that, leaving the page asks first.
+
+**Recordings: keeping and playing them**
+- A song has at most one recording. It is copied into the app's own storage when you use its chords. The page shows its size, and can delete it or find the chords again. Deleting a song deletes its recording too, but a restore never does, because it can be undone. A copy of a song has none.
+- A recording is at most 15 minutes long. A file that is damaged, longer, or of an unknown kind is refused with a reason.
+- Recordings aren't in the backup, and the backup page says so. The chords and the times are in it.
+- In practice mode, a switch plays the recording along with the text. A song made slower or faster keeps its pitch. A tap on the text and a skipped repeat move the recording too. The text follows the recording, not the other way round: it waits when the recording is late, and catches up when it is ahead.
+- The switch is there when the song has a recording and its times were found in it. Tapping along again gives the song other times, so the recording no longer fits. The page for tapping says so.
+- While the recording plays, the metronome is silent, because its steady beat would drift away from the music. Its button is only there when the recording is switched off.
+- The recording keeps its own key. When the song is transposed, the page says that the two no longer fit together.
+
+**Recordings: the file for the words**
+- It is about 370 MB and isn't part of the app file. It is opened once, like any other file, and then stays in the app's own storage until you delete it there. The app checks that it is the right file.
+- It is the same for Hungarian and English, and needs no choice of the language.
+
 **Pasted text**
 - A line is a chord line when it has at least one chord, and everything else on it is a chord or a mark such as `|`, `x2` or `N.C.`. Marks are kept as `{ text }` chords, in their place in the order.
 - Brackets and bar lines that touch a chord, as in `(Am` or `|G|`, become marks of their own, so the chord still transposes. They share its place. Parentheses that belong to the chord, as in `C(add9)`, stay part of it.
@@ -457,9 +509,11 @@ type ChartBlock = {
 | Table | Contents |
 |---|---|
 | `songs` | `id`, `doc` (the song as JSON), `schema_version`, `revision`, `deleted_at`, plus copies of title, artist, kind, key, BPM and updated date for the library list |
-| `song_view_prefs` | Per song: visible layers, instrument, transpose, font size, and for practice the text size, the length of the song, its tapped times, whether it goes back for repeats and whether the metronome is on |
+| `song_view_prefs` | Per song: visible layers, instrument, transpose, font size, and for practice the text size, the length of the song, its times, whether it goes back for repeats and whether the recording and the metronome are on |
 | `app_prefs` | Theme, chord naming, countdown, what lights up in practice, whether songs go back for repeats, the metronome, PDF choices, the last songbook, date of the last export |
 | `restore_snapshots` | The last three copies of the library, each made just before a restore |
+
+Recordings and the file for the words are plain files in the app's own storage. A recording has the ID of its song as its name, so nothing else has to say which one belongs to a song.
 
 - The library columns are written from the document in the same statement that saves it, so they can't drift apart.
 - `revision` goes up on every save. Deleting sets `deleted_at`. With UUIDs, that is enough to add sync later without a rewrite.
@@ -711,6 +765,18 @@ The rules are under **Piano notes** and **Music files** in the song model.
 
 **Done when** you can open a MuseScore file and a MIDI file, see in the preview what was changed, read the piece as sheet music with and without note names, practise it, print it, and find everything again after a restart.
 
+### Phase 15: Chords from a recording
+
+- A recording from a file or from the microphone, and the chords in it, found on the phone without internet
+- The lines of your words in the recording, in Hungarian and English, with repeats
+- A draft with the chords above the words, corrected by tapping while the recording plays
+- The recording in practice mode, also slower and faster
+- Version 1.6.0
+
+The rules are under **Recordings** in the song model.
+
+**Done when** you can paste the words of a Hungarian and an English song, open or record the music, get the chords above the words as a draft, correct it, take it over, practise with the recording, and find everything again after a restart.
+
 ## Technical choices
 
 | Need | Choice |
@@ -727,6 +793,10 @@ The rules are under **Piano notes** and **Music files** in the song model.
 | Diagrams | SVG drawn by the app, shown with `react-native-svg` |
 | Music files | `saxes` (ISC) for XML, which loads nothing from outside, and `fflate` (MIT) for compressed MusicXML. The app reads MIDI itself. |
 | Sheet music | SVG drawn by the app too, with the outlines of the font Bravura (SIL Open Font License) |
+| Chords from sound | The model ChordNet of ChordMini (MIT), 17 MB, inside the app |
+| Lifting out the voice | Spleeter with 2 stems (MIT), 40 MB, inside the app. Without it, words in songs with a band are hardly found. |
+| Words in the recording | Omnilingual ASR CTC 300M (Apache-2.0) made smaller, 367 MB, as a file of its own |
+| Running these models | ONNX Runtime 1.28.0 (MIT), pinned: newer versions add a part that reports to the maker and ask for internet permission. A small module of our own in `modules/listen` uses it. |
 | Tests | `jest-expo` |
 
 - Install Expo packages with `npx expo install`, so versions match the SDK.
@@ -735,7 +805,8 @@ The rules are under **Piano notes** and **Music files** in the song model.
 - Visible characters are counted with `unicode-segmenter` everywhere, so the phone and the browser preview always agree.
 - The browser preview (`npm run web`) is for development only. ChordFlow stays an Android app.
 - `expo-sqlite` doesn't run in Node, so repository tests use Node's built-in SQLite behind a small adapter.
-- `react-native-audio-api` can also read audio files, record and play in the background. ChordFlow needs none of that, so these parts are switched off in `app.json`. They would download extra files for the build and ask for permissions.
+- `react-native-audio-api` can also play in the background and read more kinds of files with FFmpeg. ChordFlow needs neither, so these parts are switched off in `app.json`. They would download extra files for the build and ask for permissions.
+- Work on the sound itself is written in Java in `modules/listen`, because JavaScript would be too slow on the phone. The browser preview uses the same Java code through a small helper program. What the results mean is decided in `src/listen`, in pure functions with tests.
 - Look: "Stage Light", defined in [design/design.md](design/design.md). The app uses the phone's own sans-serif font.
 
 ## After V1
@@ -745,8 +816,8 @@ In this order, one at a time:
 1. **Small extras:** password-protected backups.
 2. **Optional sync.** Whole songs only. If two devices changed the same song, keep both copies. The app stays fully usable without an account, and nothing uploads without being asked. Sync doesn't replace backups, because deletions sync too. Choose the service then.
 3. **AI, starting with one real feature:** chord suggestions for lyrics you supply. These are creative suggestions, not the original recording's chords.
-4. **Audio analysis** of files you supply: key, tempo and chord drafts first, then note drafts. Try Basic Pitch (Apache-2.0) for notes. Essentia.js is AGPL-3.0 and its npm package was last updated in 2022, so check both points before relying on it.
-5. **Live listening, lyric alignment, section labelling and instrumental transcription,** only if step 4 proves accurate enough. Models that run on the phone belong here too.
+4. **More from recordings:** tempo and note drafts. Chords and the times of the lines are Phase 15. Try Basic Pitch (Apache-2.0) for notes. Essentia.js is AGPL-3.0 and its npm package was last updated in 2022, so check both points before relying on it.
+5. **Section labelling and instrumental transcription,** only if step 4 proves accurate enough.
 
 Rules for AI features:
 

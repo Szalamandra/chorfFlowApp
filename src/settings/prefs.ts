@@ -64,6 +64,7 @@ const timingSchema = z
     taps: z.array(z.object({ at: z.number().min(0), line: z.string().optional(), chord: z.string().optional() })),
     end: z.number(),
     skipped: z.array(z.string()).catch([]),
+    recorded: z.literal(true).optional().catch(undefined),
   })
   .refine(({ taps, end }) => taps.some(({ line }) => line !== undefined) && [...taps.map(({ at }) => at), end].every((at, i, all) => at >= (all[i - 1] ?? 0)));
 
@@ -115,6 +116,8 @@ const practiceSchema = z.object({
   pace: z.number().min(0.01).max(100).catch(1),
   /** Whether the text goes back for repeats, or null for the choice in the settings. */
   repeats: z.boolean().nullable().catch(null),
+  /** Whether the recording plays with the text, for a song that has one. */
+  sound: z.boolean().catch(true),
   /** Whether the metronome runs with the text. */
   click: z.boolean().catch(false),
 });

@@ -21,8 +21,8 @@ import type { ShownSection } from '@/song/shown';
 import { themed, useColors } from '@/theme';
 
 import { Icon } from '../icon';
-import type { ClickLink } from '../metronome/practice-click';
 import { PageText, SIDES, usePage } from './page';
+import type { TextLink } from './text-link';
 
 /** The reading guide stands at this part of the height. */
 const GUIDE = 0.35;
@@ -63,7 +63,8 @@ type Props = {
   show: { bars: boolean; chords: boolean };
   /** The IDs of the chords above each line of words, by the ID of the line. */
   chordIds: ReadonlyMap<string, readonly string[]>;
-  click: ClickLink;
+  /** What sounds together with the text. */
+  link: TextLink;
   onPassed: (seconds: number) => void;
   onEnd: () => void;
   ref: RefObject<PracticeHandle | null>;
@@ -77,7 +78,7 @@ type Props = {
  * a repeat, it gets smaller until the text has arrived. Both change on the thread that draws, so other work in the
  * app can't make the text stutter.
  */
-export function PracticeSong({ sections, bpm, head, fontSize, naming, running, clock, show, chordIds, click, onPassed, onEnd, ref }: Props) {
+export function PracticeSong({ sections, bpm, head, fontSize, naming, running, clock, show, chordIds, link, onPassed, onEnd, ref }: Props) {
   const styles = useStyles();
   const { accentText, onAccent } = useColors();
   const [{ width, height }, setWindow] = useState({ width: 0, height: 0 });
@@ -97,23 +98,26 @@ export function PracticeSong({ sections, bpm, head, fontSize, naming, running, c
   const grabbed = useSharedValue(0);
   /** The next repeat will be left out. */
   const skipping = useSharedValue(false);
-  /** The metronome was told that the text moves. */
+  /** What sounds was told that the text moves. */
   const flowing = useSharedValue(false);
-  /** The text waits until this moment, so that the first click comes in time. */
+  /** The text waits until this moment, so that the first sound comes in time. */
   const startAt = useSharedValue(0);
-  /** When the metronome last heard from the text, in seconds of the song. */
+  /** When it last heard from the text, in seconds of the song. */
   const told = useSharedValue(0);
-  const clicking = useSharedValue(false);
+  /** The same, by `Date.now()`. */
+  const toldAt = useSharedValue(0);
+  const sounding = useSharedValue(false);
   /** The button for it is there, and whether it was pressed. */
   const [offer, setOffer] = useState({ shown: false, chosen: false });
 
   useEffect(() => guideAt.set(guide), [guide, guideAt]);
   useEffect(() => moving.set(running), [running, moving]);
-  const { on: clickOn, lead, onTimeline, onFlow } = click;
+  const { on: soundOn, lead, every, behind, onTimeline, onFlow } = link;
   useEffect(() => {
-    clicking.set(clickOn);
+    sounding.set(soundOn);
     flowing.set(false);
-  }, [clickOn, clicking, flowing]);
+    // A new sound, or a new speed of the recording, begins with a start.
+  }, [soundOn, onFlow, sounding, flowing]);
 
   const onPlaced = useCallback(
     (lines: LineBox[], stops: Stop[]) => {
@@ -166,7 +170,7 @@ export function PracticeSong({ sections, bpm, head, fontSize, naming, running, c
     skipping.set(false);
     time.set(to);
   };
-  /** The same, and a steady click begins again. */
+  /** The same, and what sounds begins again. */
   const seek = (to: number) => {
     'worklet';
     flowing.set(false);
@@ -181,7 +185,7 @@ export function PracticeSong({ sections, bpm, head, fontSize, naming, running, c
     else skipping.set(!skipping.get());
   };
 
-  const pauseClick = () => {
+  const pauseSound = () => {
     'worklet';
     if (!flowing.get()) return;
     flowing.set(false);
@@ -190,9 +194,9 @@ export function PracticeSong({ sections, bpm, head, fontSize, naming, running, c
 
   useFrameCallback(({ timestamp, timeSincePreviousFrame }) => {
     let passed = timeSincePreviousFrame ?? 0;
-    if (touching.get()) return pauseClick();
+    if (touching.get()) return pauseSound();
     if (settling.get() > 0) {
-      pauseClick();
+      pauseSound();
       settling.set(settling.get() - Math.min(passed, LONGEST_FRAME_MS.height));
       return;
     }
@@ -203,23 +207,30 @@ export function PracticeSong({ sections, bpm, head, fontSize, naming, running, c
       slide.set(Math.abs(left) < 0.5 ? 0 : left);
       if (Math.abs(left) < 0.5) gliding.set(false);
     }
-    if (!plays) return pauseClick();
+    if (!plays) return pauseSound();
 
     const now = time.get();
-    if (clicking.get()) {
+    if (sounding.get()) {
       const moment = momentOf(timestamp);
       if (!flowing.get()) {
         flowing.set(true);
         startAt.set(moment + lead.get());
         told.set(now);
+        toldAt.set(moment);
         scheduleOnRN(onFlow, { kind: 'start', time: now, at: startAt.get() });
-      } else if (moment > startAt.get() && Math.abs(now - told.get()) >= 1) {
+        // Text that waits doesn't move, but has to ask for how long.
+      } else if (moment > startAt.get() && (Math.abs(now - told.get()) >= every || (behind.get() !== 0 && moment - toldAt.get() >= every * 1000))) {
         told.set(now);
+        toldAt.set(moment);
         // The time still is that of the frame before.
         scheduleOnRN(onFlow, { kind: 'move', time: now, at: moment - passed });
       }
       if (moment <= startAt.get()) return;
       passed = Math.min(passed, moment - startAt.get());
+      // The text stands still until the sound has caught up, or goes twice as fast until it has.
+      const late = Math.max(-passed, Math.min(passed, behind.get() * 1000));
+      behind.set(behind.get() - late / 1000);
+      passed += late;
     }
     let next = now + Math.min(passed, LONGEST_FRAME_MS[song.clock]) / 1000;
     if (skipping.get()) {

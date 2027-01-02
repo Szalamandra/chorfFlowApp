@@ -18,6 +18,7 @@ import { SearchField } from '@/components/search-field';
 import { Sheet } from '@/components/sheet';
 import { formatKey } from '@/music/chord';
 import { messageOf } from '@/problem';
+import { deleteRecording } from '@/listen/files';
 import { useSettings } from '@/settings/settings-context';
 import { duplicateSong } from '@/song/details';
 import { searchSongs } from '@/song/search';
@@ -39,6 +40,11 @@ async function loadLibrary(): Promise<Library> {
 
 async function addOwnSongs(own: Backup): Promise<void> {
   await (await getStorage()).backups.restore(own, 'merge');
+}
+
+async function remove(id: string): Promise<void> {
+  await (await getStorage()).songs.remove(id);
+  await deleteRecording(id);
 }
 
 async function duplicate(id: string): Promise<void> {
@@ -180,9 +186,9 @@ export default function LibraryScreen() {
       {open?.step === 'delete' && (
         <Sheet
           title={`Delete “${open.song.title}”?`}
-          message="It disappears from the library. Only a backup file can bring it back."
+          message="It disappears from the library, and so does its recording. Only a backup file can bring the song back. The recording isn’t in the backup."
           onClose={() => setOpen(null)}>
-          <Button label="Delete song" kind="danger" onPress={() => run(getStorage().then(({ songs }) => songs.remove(open.song.id)))} />
+          <Button label="Delete song" kind="danger" onPress={() => run(remove(open.song.id))} />
           <Button label="Keep song" onPress={() => setOpen(null)} />
         </Sheet>
       )}

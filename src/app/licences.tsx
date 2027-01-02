@@ -13,7 +13,7 @@ export default function LicencesScreen() {
   return (
     <ScrollView contentContainerStyle={[styles.page, { paddingBottom: 48 + bottom, paddingLeft: 16 + left, paddingRight: 16 + right }]}>
       <Stack.Screen options={{ title: 'Licences' }} />
-      <Note>ChordFlow uses the free work of others for sheet music and music files. These are their licences.</Note>
+      <Note>ChordFlow uses the free work of others for sheet music, music files and finding the chords in recordings. These are their licences.</Note>
       {licences.map(({ name, use, text }) => (
         <View key={name} style={styles.group}>
           <Text accessibilityRole="header" style={styles.name}>{name}</Text>

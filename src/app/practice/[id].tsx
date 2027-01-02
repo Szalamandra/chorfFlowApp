@@ -1,6 +1,6 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,8 +14,10 @@ import { Note } from '@/components/note';
 import { Controls } from '@/components/practice/controls';
 import { LengthSheet } from '@/components/practice/length-sheet';
 import { PracticeSong, type PracticeHandle } from '@/components/practice/practice-song';
+import { useRecording } from '@/components/practice/use-recording';
 import { SongWaiting } from '@/components/problem';
 import { SongHead } from '@/components/song-head';
+import { findRecording } from '@/listen/files';
 import { stepLength } from '@/practice/length';
 import { songClock } from '@/practice/song-clock';
 import { notSaved } from '@/problem';
@@ -100,11 +102,29 @@ function Practice({ song, view, problem, onView, onBpm }: Props) {
 
   const running = playing && counting === 0 && panel === null;
   const { bpm, timeSignature } = song.meta;
-  const clicks = practice.click && bpm !== undefined && empty === null;
+  const [recording, setRecording] = useState<string | null>(null);
+  const [unplayable, setUnplayable] = useState(false);
+  const fits = practice.timing?.recorded === true;
+  useEffect(() => {
+    if (!fits) return;
+    let current = true;
+    // Without it, the text still follows the times that were found in it.
+    findRecording(song.id).then((file) => current && setRecording(file?.uri ?? null), () => {});
+    return () => {
+      current = false;
+    };
+  }, [song.id, fits]);
+  const hasRecording = fits && recording !== null && !unplayable && empty === null;
+  const sounds = hasRecording && practice.sound && clock.clock === 'taps';
+  // The steady click would drift away from the recording.
+  const clicks = practice.click && bpm !== undefined && empty === null && !sounds;
   // Only a song that follows its bars or its taps takes the click along when it gets slower.
   const speed = useMemo(() => ({ bpm: bpm ?? 100, timeSignature, pace: clock.pace }), [bpm, timeSignature, clock.pace]);
   const metronome = useMetronome(choices.sound);
   const click = usePracticeClick({ metronome, on: clicks, running, speed, clock: clock.clock, sections: shown.sections });
+
+  const onUnplayable = useCallback(() => setUnplayable(true), []);
+  const sound = useRecording({ sound: sounds ? recording : null, running, pace: clock.pace, onProblem: onUnplayable });
 
   const stop = () => {
     setPlaying(false);
@@ -160,7 +180,8 @@ function Practice({ song, view, problem, onView, onBpm }: Props) {
               {clock.hasRepeats && (
                 <HeaderSwitch icon={clock.repeats ? 'repeat' : 'noRepeat'} label="Go back for repeats" on={clock.repeats} onPress={() => change({ repeats: !clock.repeats })} />
               )}
-              {!empty && (
+              {hasRecording && <HeaderSwitch icon="recording" label="Recording" on={sounds} onPress={() => change(sounds ? { sound: false } : { sound: true, follow: true })} />}
+              {!empty && !sounds && (
                 <HeaderSwitch icon="metronome" label="Metronome" on={clicks} onPress={() => (bpm === undefined ? setPanel('click') : change({ click: !practice.click }))} />
               )}
               <HeaderButton label="Display" onPress={() => setPanel('display')} />
@@ -170,6 +191,7 @@ function Practice({ song, view, problem, onView, onBpm }: Props) {
       />
       <View style={styles.text}>
         {problem && <Note kind="danger">{problem}</Note>}
+        {unplayable && <Note kind="danger">The recording of this song can’t be played. The text goes on without it.</Note>}
         {!aside && bar}
         {empty ? (
           <View style={styles.empty}>
@@ -184,6 +206,7 @@ function Practice({ song, view, problem, onView, onBpm }: Props) {
               <>
                 <SongHead song={song} view={view} shown={shown} naming={naming} hideTitle={titleFits} />
                 {shown.tabsInOwnKey && <Note>{TABS_IN_OWN_KEY}</Note>}
+                {sounds && transpose !== 0 && <Note>The recording is in its own key, and these chords are transposed.</Note>}
               </>
             }
             naming={naming}
@@ -192,7 +215,7 @@ function Practice({ song, view, problem, onView, onBpm }: Props) {
             clock={clock}
             show={show}
             chordIds={chordIds}
-            click={click}
+            link={sounds ? sound : click}
             onPassed={setPassed}
             onEnd={stop}
           />

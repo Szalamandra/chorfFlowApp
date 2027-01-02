@@ -64,7 +64,7 @@ console.log(`Copying the project to ${copy}`);
 mkdirSync(copy, { recursive: true });
 const copied = spawnSync(
   'robocopy',
-  [project, copy, '/MIR', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/XD', '.git', 'node_modules', 'android', '.expo', '.claude', 'docs', 'coverage', 'dist', '/XF', '*.apk', '.installed-lock'],
+  [project, copy, '/MIR', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/XD', '.git', 'node_modules', join(project, 'android'), join(copy, 'android'), '.expo', '.claude', 'docs', 'coverage', 'dist', '/XF', '*.apk', '.installed-lock'],
   { stdio: 'inherit' },
 );
 // robocopy reports success with codes 0 to 7.

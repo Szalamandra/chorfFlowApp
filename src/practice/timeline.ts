@@ -24,6 +24,8 @@ export type Timing = {
   end: number;
   /** Lines that were on the page, but are not played. */
   skipped: string[];
+  /** The times are those of the song's recording. */
+  recorded?: true | undefined;
 };
 
 /** A line on the page with its time, before the song is made faster or slower. */
@@ -294,6 +296,14 @@ export function tapTime(timeline: Timeline, x: number, y: number, near: number):
   return pass.start + ((pass.end - pass.start) * bar) / Math.max(1, pass.bars.length);
 }
 
+/** The same moment by the clock of the song: in a song with a recording, its place there. */
+export function clockAt({ passes, scale }: Timeline, time: number): number {
+  'worklet';
+  const pass = passes[passAt(passes, time)];
+  if (!pass) return 0;
+  return time < pass.start ? time / scale : pass.from + (time - pass.start) / scale;
+}
+
 /** The time in `after` that shows what `before` shows at `time`. */
 export function sameTime(before: Timeline, after: Timeline, time: number): number {
   'worklet';
@@ -305,7 +315,7 @@ export function sameTime(before: Timeline, after: Timeline, time: number): numbe
   if (!old || !first) return 0;
 
   if (before.clock === after.clock && before.clock !== 'height') {
-    const clock = time < old.start ? time / before.scale : old.from + (time - old.start) / before.scale;
+    const clock = clockAt(before, time);
     if (clock < first.from) return clock * after.scale;
     let index = 0;
     while ((after.passes[index + 1]?.from ?? Infinity) <= clock) index += 1;

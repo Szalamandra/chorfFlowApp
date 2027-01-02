@@ -1,4 +1,4 @@
-import { isHungarian } from './copy-chords';
+import { isHungarian } from './syllables';
 import type { Block, Section, SongDoc } from './schema';
 
 const NAMES = {

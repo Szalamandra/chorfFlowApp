@@ -153,9 +153,11 @@ type Props = {
   bright?: SharedValue<number>;
   /** The IDs of the chords above each line of words, by the ID of the line. */
   chordIds: ReadonlyMap<string, readonly string[]>;
+  /** Remarks above some lines, by the ID of the line. */
+  marks?: ReadonlyMap<string, string> | undefined;
 };
 
-export function PageText({ page, head, headHeight, chordIds, ...rest }: Props) {
+export function PageText({ page, head, headHeight, chordIds, marks, ...rest }: Props) {
   const styles = useStyles();
   const { items, drawn, typedSize, fontSize, onHeight } = page;
   return (
@@ -163,7 +165,7 @@ export function PageText({ page, head, headHeight, chordIds, ...rest }: Props) {
       <View style={[styles.head, { minHeight: headHeight }]} onLayout={(event) => onHeight(HEAD, event)}>{head}</View>
       {items.slice(0, drawn).map((item) =>
         item.isLine ? (
-          <PracticeLine key={item.id} item={item.item} index={item.index} fontSize={fontSize} typedSize={typedSize} gap={item.gap} onHeight={onHeight} chordIds={chordIds.get(item.id)} {...rest} />
+          <PracticeLine key={item.id} item={item.item} index={item.index} fontSize={fontSize} typedSize={typedSize} gap={item.gap} onHeight={onHeight} chordIds={chordIds.get(item.id)} mark={marks?.get(item.id)} {...rest} />
         ) : (
           item.label !== null && (
             <Text key={item.id} style={[styles.label, { marginTop: item.gap }]} onLayout={(event) => onHeight(item.id, event)}>{item.label}</Text>

@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.listen'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.listen"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+    consumerProguardFiles "consumer-rules.pro"
+  }
+}
+
+dependencies {
+  // Newer versions ask for the internet and send statistics. This is the last one that does neither.
+  implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.28.0'
+}

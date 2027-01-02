@@ -29,6 +29,8 @@ type Props = {
   nextChord: string | null;
   /** The line that is being played. */
   playing: string | null;
+  /** Remarks above some lines, by the ID of the line. */
+  marks?: ReadonlyMap<string, string>;
   /** A line was tapped, at the time that the finger touched it. */
   onLine: (line: string, touched: number) => void;
 };
@@ -36,7 +38,7 @@ type Props = {
 const SHOW = { bars: false, chords: true };
 
 /** The text of a song while its times are tapped. The next line comes to the same height each time. */
-export function TapSong({ sections, bpm, head, fontSize, naming, chordIds, next, nextChord, playing, onLine }: Props) {
+export function TapSong({ sections, bpm, head, fontSize, naming, chordIds, next, nextChord, playing, marks, onLine }: Props) {
   const [{ width, height }, setWindow] = useState({ width: 0, height: 0 });
   const guide = Math.round(height * GUIDE);
   const scroller = useRef<ScrollViewInstance>(null);
@@ -80,7 +82,7 @@ export function TapSong({ sections, bpm, head, fontSize, naming, chordIds, next,
         <ScrollView ref={scroller} showsVerticalScrollIndicator={false}>
           <GestureDetector gesture={tap}>
             <View collapsable={false} style={[SIDES, { paddingBottom: height - guide }]}>
-              <PageText page={page} head={head} headHeight={guide} naming={naming} lights={{ current, bar, chord }} show={SHOW} bright={bright} chordIds={chordIds} />
+              <PageText page={page} head={head} headHeight={guide} naming={naming} lights={{ current, bar, chord }} show={SHOW} bright={bright} chordIds={chordIds} marks={marks} />
             </View>
           </GestureDetector>
         </ScrollView>

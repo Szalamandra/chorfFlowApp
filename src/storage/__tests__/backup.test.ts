@@ -39,7 +39,7 @@ async function setUp({ sqlite = new DatabaseSync(':memory:'), failOn = () => fal
 }
 
 const retitled = (song: SongDoc, title: string): SongDoc => ({ ...song, meta: { ...song.meta, title } });
-const VIEW: SongViewPrefs = { ...DEFAULT_VIEW, transpose: -3, fontSize: 34, layers: { ...DEFAULT_VIEW.layers, chords: false }, practice: { fontSize: 39, seconds: 225, timing: { taps: [{ at: 1.25, line: 'l1', chord: 'c1' }, { at: 2.5, chord: 'c2' }], end: 9, skipped: ['l2'] }, follow: false, pace: 1.1, repeats: false, click: true } };
+const VIEW: SongViewPrefs = { ...DEFAULT_VIEW, transpose: -3, fontSize: 34, layers: { ...DEFAULT_VIEW.layers, chords: false }, practice: { fontSize: 39, seconds: 225, timing: { taps: [{ at: 1.25, line: 'l1', chord: 'c1' }, { at: 2.5, chord: 'c2' }], end: 9, skipped: ['l2'], recorded: true }, follow: false, pace: 1.1, repeats: false, sound: false, click: true } };
 
 function parsed(text: string): Backup {
   const result = readBackup(text);

@@ -309,6 +309,13 @@ function EditorPage({ song, shift, transpose }: EditorProps) {
             <Button label="Add piano notes" onPress={() => newBlock('piano', null)} />
             <Button label="Open a music file" onPress={() => openFile(null)} />
             <Button label="Paste lyrics and chords" onPress={() => setPasting(true)} />
+            <Button
+              label="Chords from a recording"
+              onPress={() => {
+                setTyping(null);
+                router.push({ pathname: '/listen/[id]', params: { id: song.id } });
+              }}
+            />
           </View>
         )}
         {mode !== 'words' && song.sections.length === 0 && <Note>This song is still empty. Start under Words.</Note>}

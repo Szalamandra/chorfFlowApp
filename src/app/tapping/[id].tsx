@@ -187,6 +187,7 @@ function Tapping({ song, view }: { song: SongDoc; view: SongViewPrefs }) {
                 ? `Everything before this line stays. Tap the button when the line begins, at ${where}.`
                 : `Play the song anywhere, or sing it. Tap Start when it begins, and then each time the next line${withChords ? ' or chord' : ''} begins.${old ? ' To correct a part, tap the line where it begins.' : ''}`}
             </Note>
+            {old?.recorded && <Note>These times come from the recording. When you tap along here, it no longer plays with the song. To correct lines and keep it, use “Chords from a recording”.</Note>}
             <TapButton label={chosen ? 'Start at this line' : 'Start'} onTap={begin} />
           </>
         )}

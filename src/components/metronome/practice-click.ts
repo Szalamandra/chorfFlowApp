@@ -1,24 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import type { SharedValue } from 'react-native-reanimated';
+import { useSharedValue } from 'react-native-reanimated';
 
 import { barBeats, type Beats, type Speed } from '@/metronome/beats';
 import { barsOf, linesOf, type SongClock } from '@/practice/song-clock';
 import type { Stop, Timeline } from '@/practice/timeline';
 import { shownItems, type ShownSection } from '@/song/shown';
 
+import type { Flow, TextLink } from '../practice/text-link';
 import type { Metronome } from './use-metronome';
-
-/** What the moving text tells: it was at `time` at the moment `at`, by `Date.now()`. */
-export type Flow = { kind: 'start' | 'move' | 'stop'; time: number; at: number };
-
-/** Connects the text of practice mode with the metronome. */
-export type ClickLink = {
-  on: boolean;
-  /** The text waits this many milliseconds before it moves, so that the first click comes in time. */
-  lead: SharedValue<number>;
-  onTimeline: (timeline: Timeline, stops: readonly Stop[]) => void;
-  onFlow: (flow: Flow) => void;
-};
 
 type Options = {
   metronome: Metronome;
@@ -31,7 +20,9 @@ type Options = {
 };
 
 /** Keeps the click with the text. See "Metronome" in PLAN.md. */
-export function usePracticeClick({ metronome: { player, steady, lead }, on, running, speed, clock, sections }: Options): ClickLink {
+export function usePracticeClick({ metronome: { player, steady, lead }, on, running, speed, clock, sections }: Options): TextLink {
+  // The click follows the text, so the text never waits for it.
+  const behind = useSharedValue(0);
   const bars = useRef<Beats>(() => []);
   const latest = useRef({ playing: false, byBars: false, speed });
   const counts = useMemo(
@@ -71,5 +62,5 @@ export function usePracticeClick({ metronome: { player, steady, lead }, on, runn
     },
     [player, steady],
   );
-  return useMemo(() => ({ on, lead, onTimeline, onFlow }), [on, lead, onTimeline, onFlow]);
+  return useMemo(() => ({ on, lead, every: 1, behind, onTimeline, onFlow }), [on, lead, behind, onTimeline, onFlow]);
 }

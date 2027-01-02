@@ -1,6 +1,6 @@
 {
   "name": "chordflow",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
@@ -13,6 +13,7 @@
     "check": "node scripts/check.mjs",
     "starter": "node scripts/starter-library.mjs starter",
     "library": "node scripts/starter-library.mjs library",
+    "listen": "node scripts/listen-helper.mjs",
     "preview": "node scripts/preview.mjs"
   },
   "dependencies": {
